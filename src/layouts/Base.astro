@@ -1,0 +1,77 @@
+---
+import '../styles/global.css';
+import archivoUrl from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { getSiteSettings } from '../lib/data';
+import { functionsUrl, liveEnabled, tenantSlug, useSampleData } from '../lib/config';
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** Absolute URL of a 1200×630 share image. */
+  ogImage?: string;
+  ogType?: 'website' | 'article';
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  noindex?: boolean;
+  /** Which header nav item is pink: 'work' on the home page, 'classes' on class pages. */
+  active?: 'work' | 'classes' | 'about' | 'news' | null;
+}
+
+const settings = await getSiteSettings();
+const {
+  title = settings.seoTitle || settings.displayName,
+  description = settings.seoDescription || settings.intro || '',
+  ogImage,
+  ogType = 'website',
+  jsonLd,
+  noindex = useSampleData,
+  active = null,
+} = Astro.props;
+
+// Build output is /page.html (served as /page by Cloudflare): canonical drops the extension.
+const path = Astro.url.pathname.replace(/\.html$/, '').replace(/(^|\/)index$/, '/') || '/';
+const canonical = new URL(path, Astro.site).href;
+// JSON-LD goes inside a <script>; escape "<" so CMS text can't close the tag.
+const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : null;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    <link rel="canonical" href={canonical} />
+    {noindex && <meta name="robots" content="noindex" />}
+    <meta name="theme-color" content="#171E52" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+
+    <link rel="preload" href={archivoUrl} as="font" type="font/woff2" crossorigin />
+    <style is:inline set:html={`@font-face{font-family:'Archivo';src:url('${archivoUrl}') format('woff2');font-weight:100 900;font-stretch:62% 125%;font-style:normal;font-display:swap}`} />
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={settings.displayName} />
+    <meta property="og:title" content={title} />
+    {description && <meta property="og:description" content={description} />}
+    <meta property="og:url" content={canonical} />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    {ogImage && <meta property="og:image:width" content="1200" />}
+    {ogImage && <meta property="og:image:height" content="630" />}
+    <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={title} />
+    {description && <meta name="twitter:description" content={description} />}
+    {ogImage && <meta name="twitter:image" content={ogImage} />}
+
+    {ld && <script type="application/ld+json" set:html={ld} />}
+  </head>
+  <body data-functions-url={liveEnabled ? functionsUrl : ''} data-tenant={tenantSlug}>
+    <a class="skip" href="#main">Skip to content</a>
+    <Header tagline={settings.tagline} active={active} />
+    <main id="main">
+      <slot />
+    </main>
+    <Footer name={settings.displayName} instagramUrl={settings.instagramUrl} email={settings.contactEmail} />
+  </body>
+</html>

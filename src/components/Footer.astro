@@ -1,0 +1,18 @@
+---
+interface Props {
+  name: string;
+  instagramUrl: string | null;
+  email: string | null;
+}
+const { name, instagramUrl, email } = Astro.props;
+const year = new Date().getFullYear();
+---
+<footer class="foot lbl on-dark">
+  <span>© {year} {name}</span>
+  {(instagramUrl || email) && (
+    <ul>
+      {instagramUrl && <li><a href={instagramUrl} rel="me noopener">Instagram</a></li>}
+      {email && <li><a href={`mailto:${email}`}>Email</a></li>}
+    </ul>
+  )}
+</footer>

@@ -1,0 +1,48 @@
+---
+import Photo from './Photo.astro';
+import type { SiteSettings } from '../lib/types';
+import { paragraphs } from '../lib/format';
+import { functionsUrl, liveEnabled, tenantSlug } from '../lib/config';
+
+interface Props {
+  settings: SiteSettings;
+}
+const { settings } = Astro.props;
+const bio = paragraphs(settings.bio);
+---
+<section class="bottom on-dark" aria-label="About and newsletter">
+  <div id="about">
+    <h2>About</h2>
+    {settings.aboutPhoto && (
+      <div class="about-photo">
+        <Photo image={settings.aboutPhoto} width={800} aspect={4 / 5} widths={[400, 800]} sizes="280px" />
+      </div>
+    )}
+    {bio.map((p) => <p>{p}</p>)}
+  </div>
+  <div id="news">
+    <h2>Hear about new classes first</h2>
+    <p>One email when a new class opens. Nothing else.</p>
+    <form
+      class="signup"
+      data-newsletter
+      method="post"
+      action={liveEnabled ? `${functionsUrl}/newsletter-subscribe` : '/newsletter/thanks'}
+      novalidate
+    >
+      <input type="hidden" name="tenant" value={tenantSlug} />
+      <label class="sr-only" for="nl-email">Email address</label>
+      <input id="nl-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com" />
+      <div class="hp" aria-hidden="true">
+        <label for="nl-website">Leave this empty</label>
+        <input id="nl-website" type="text" name="website" tabindex="-1" autocomplete="off" />
+      </div>
+      <button class="btn" type="submit">Sign up</button>
+    </form>
+    <p class="form-msg" data-newsletter-msg role="status" aria-live="polite"></p>
+  </div>
+</section>
+<script>
+  import { initNewsletter } from '../scripts/newsletter';
+  initNewsletter();
+</script>

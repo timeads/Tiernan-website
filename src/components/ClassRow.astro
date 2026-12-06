@@ -1,0 +1,43 @@
+---
+import type { UpcomingClass } from '../lib/types';
+import { dayNumber, monthYear, weekdayShort, timeRange, price, seatsLabel, isoDateET } from '../lib/format';
+
+interface Props {
+  c: UpcomingClass;
+}
+const { c } = Astro.props;
+const href = `/classes/${c.slug}`;
+const priceText = price(c.priceCents, c.currency);
+const soldOut = c.status === 'sold_out';
+const closed = c.status === 'closed' || c.status === 'past';
+const included = c.whatsIncluded?.split('\n')[0]?.trim();
+const details = [`${weekdayShort(c.startsAt)} ${timeRange(c.startsAt, c.endsAt)}`, included].filter(Boolean).join(' · ');
+const shortDate = `${monthYear(c.startsAt).split(' ')[0]} ${dayNumber(c.startsAt)}`;
+---
+<li
+  class="class"
+  data-session-id={c.sessionId}
+  data-status={c.status}
+  data-price-text={priceText}
+  data-href={href}
+  data-context={`${c.title}, ${shortDate}`}
+>
+  <time class="date" datetime={isoDateET(c.startsAt)}>
+    {dayNumber(c.startsAt)}<small class="lbl">{monthYear(c.startsAt)}</small>
+  </time>
+  <div>
+    <h3><a href={href}>{c.title}</a></h3>
+    <p>{details}</p>
+  </div>
+  <div>
+    <div class="price" data-price>{soldOut ? 'Sold out' : priceText}</div>
+    <div class:list={['lbl', 'seats', { low: c.status === 'low' }]} data-seats>{seatsLabel(c.status, c.seatsLeft, c.capacity)}</div>
+  </div>
+  {soldOut ? (
+    <a class="btn ghost" data-book href="/#news">Get notified<span class="sr-only">: {c.title}, {shortDate}</span></a>
+  ) : closed ? (
+    <a class="btn ghost" data-book href={href}>Details<span class="sr-only">: {c.title}, {shortDate}</span></a>
+  ) : (
+    <a class="btn" data-book href={href}>Book a seat<span class="sr-only">: {c.title}, {shortDate}</span></a>
+  )}
+</li>

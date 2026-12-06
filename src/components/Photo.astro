@@ -1,0 +1,44 @@
+---
+/**
+ * <Picture> for an ImageRef: AVIF + WebP at the given widths. With `aspect`
+ * (width / height) the files are cropped to it at build time; without it they
+ * keep the photo's own shape and CSS object-fit does the framing.
+ * Works for local assets (sample data) and Supabase URLs.
+ */
+import { Picture } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import type { ImageRef } from '../lib/types';
+
+interface Props {
+  image: ImageRef;
+  /** Largest output width. */
+  width: number;
+  aspect?: number;
+  widths: number[];
+  sizes: string;
+  eager?: boolean;
+  priority?: boolean;
+}
+const { image, width: maxWidth, aspect, widths, sizes, eager = false, priority = false } = Astro.props;
+const ratio = aspect ?? image.width / image.height;
+// Never upscale past the original: cap by the source's width, and by its height when cropping.
+const width = Math.round(Math.min(maxWidth, image.width, image.height * ratio));
+const height = Math.round(width / ratio);
+const usedWidths = [...new Set(widths.filter((w) => w < width).concat(width))];
+// Picture's props are a union keyed on the src type; the runtime handles both.
+const src = image.src as ImageMetadata;
+---
+<Picture
+  src={src}
+  width={width}
+  height={height}
+  widths={usedWidths}
+  sizes={sizes}
+  formats={['avif', 'webp']}
+  fallbackFormat="jpg"
+  fit="cover"
+  alt={image.alt}
+  loading={eager ? 'eager' : 'lazy'}
+  decoding={eager ? 'sync' : 'async'}
+  fetchpriority={priority ? 'high' : undefined}
+/>

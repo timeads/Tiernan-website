@@ -1,0 +1,44 @@
+---
+interface Props {
+  tagline: string | null;
+  active: 'work' | 'classes' | 'about' | 'news' | null;
+}
+const { tagline, active } = Astro.props;
+const onHome = /^\/(index(\.html)?)?$/.test(Astro.url.pathname);
+const base = onHome ? '' : '/';
+const items = [
+  { id: 'work', label: 'Work' },
+  { id: 'classes', label: 'Classes' },
+  { id: 'about', label: 'About' },
+  { id: 'news', label: 'Newsletter' },
+] as const;
+---
+<header class="bar on-dark">
+  <a class="lbl home" href="/">{tagline || 'Home'}</a>
+  <nav aria-label="Main">
+    <ul>
+      {items.map((i) => (
+        <li><a href={`${base}#${i.id}`} data-nav={i.id} class:list={{ 'is-active': active === i.id }}>{i.label}</a></li>
+      ))}
+    </ul>
+  </nav>
+</header>
+{onHome && (
+  <script>
+    // Scroll-spy: the nav item for the section in view turns pink.
+    const links = new Map(
+      [...document.querySelectorAll<HTMLAnchorElement>('[data-nav]')].map((a) => [a.dataset.nav!, a]),
+    );
+    const setActive = (id: string) => links.forEach((a, key) => a.classList.toggle('is-active', key === id));
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) setActive(e.target.id);
+      },
+      { rootMargin: '-45% 0px -50% 0px' },
+    );
+    for (const id of links.keys()) {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
+    }
+  </script>
+)}

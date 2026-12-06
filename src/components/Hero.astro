@@ -1,0 +1,36 @@
+---
+import Photo from './Photo.astro';
+import type { PortfolioItem } from '../lib/types';
+import { splitName } from '../lib/format';
+
+interface Props {
+  name: string;
+  intro: string | null;
+  hero: PortfolioItem | null;
+  hasClasses: boolean;
+}
+const { name, intro, hero, hasClasses } = Astro.props;
+const [first, rest] = splitName(name);
+---
+<section class="hero on-dark" aria-label="Introduction">
+  <div>
+    <h1>{first}{rest && <span>{rest}</span>}</h1>
+    {intro && <p>{intro}</p>}
+    <a class="btn" href="#classes">{hasClasses ? 'See upcoming classes' : 'Classes'}</a>
+  </div>
+  {hero && (
+    <figure>
+      <div class="photo">
+        <Photo
+          image={hero.image}
+          width={1400}
+          widths={[900, 1400]}
+          sizes="(max-width: 760px) calc(100vw - 40px), 440px"
+          eager
+          priority
+        />
+      </div>
+      <figcaption class="lbl"><span>{hero.title}</span>{hero.year && <span>{hero.year}</span>}</figcaption>
+    </figure>
+  )}
+</section>

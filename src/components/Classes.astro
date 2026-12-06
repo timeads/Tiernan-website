@@ -1,0 +1,23 @@
+---
+import ClassRow from './ClassRow.astro';
+import type { UpcomingClass } from '../lib/types';
+
+interface Props {
+  classes: UpcomingClass[];
+}
+const { classes } = Astro.props;
+const onEventbrite = classes.some((c) => c.eventbriteUrl);
+---
+<section class="classes on-marigold" id="classes" aria-labelledby="classes-h">
+  <div class="head">
+    <h2 id="classes-h">Upcoming classes</h2>
+    {onEventbrite && <span class="lbl">Also listed on Eventbrite</span>}
+  </div>
+  {classes.length > 0 ? (
+    <ul class="class-list">
+      {classes.map((c) => <ClassRow c={c} />)}
+    </ul>
+  ) : (
+    <p class="empty">No classes on the calendar right now. <a href="#news">Sign up below</a> to hear when the next one opens.</p>
+  )}
+</section>

@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+import Hero from '../components/Hero.astro';
+import Classes from '../components/Classes.astro';
+import WorkGrid from '../components/WorkGrid.astro';
+import AboutNewsletter from '../components/AboutNewsletter.astro';
+import { getSiteSettings, getPortfolio, getHeroItem, getUpcomingClasses } from '../lib/data';
+import { ogImageUrl, personLd } from '../lib/seo';
+
+const [settings, items, hero, classes] = await Promise.all([
+  getSiteSettings(),
+  getPortfolio(),
+  getHeroItem(),
+  getUpcomingClasses(),
+]);
+const og = await ogImageUrl(hero?.image, Astro.site);
+// The hero piece sits at the top of the page, so the gallery shows the rest (as in the mockup).
+const rest = items.filter((i) => i.id !== hero?.id);
+const gallery = rest.length > 0 ? rest : items;
+---
+<Base ogImage={og} jsonLd={personLd(settings, Astro.site!, og)} active="work">
+  <Hero name={settings.displayName} intro={settings.intro} hero={hero} hasClasses={classes.length > 0} />
+  <Classes classes={classes} />
+  <WorkGrid items={gallery} />
+  <AboutNewsletter settings={settings} />
+</Base>
+<script>
+  import { initLiveRows } from '../scripts/live-rows';
+  initLiveRows();
+</script>

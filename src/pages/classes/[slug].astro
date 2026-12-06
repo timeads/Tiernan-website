@@ -1,0 +1,117 @@
+---
+import Photo from '../../components/Photo.astro';
+import type { GetStaticPaths } from 'astro';
+import Base from '../../layouts/Base.astro';
+import { getSiteSettings, getUpcomingClasses, getHeroItem } from '../../lib/data';
+import { longDate, timeRange, price, seatsLabel, paragraphs, dayNumber, monthYear, weekdayShort } from '../../lib/format';
+import { MAX_SEATS_PER_BOOKING } from '../../lib/config';
+import { ogImageUrl, eventLd } from '../../lib/seo';
+import type { UpcomingClass } from '../../lib/types';
+
+export const getStaticPaths = (async () => {
+  const classes = await getUpcomingClasses();
+  return classes.map((c) => ({ params: { slug: c.slug }, props: { c } }));
+}) satisfies GetStaticPaths;
+
+const { c } = Astro.props as { c: UpcomingClass };
+const settings = await getSiteSettings();
+const hero = await getHeroItem();
+const pageUrl = new URL(`/classes/${c.slug}`, Astro.site).href;
+const og = await ogImageUrl(c.image ?? hero?.image, Astro.site);
+
+const priceText = price(c.priceCents, c.currency);
+const bookable = c.status === 'open' || c.status === 'low';
+const soldOut = c.status === 'sold_out';
+const maxSeats = Math.max(1, Math.min(MAX_SEATS_PER_BOOKING, c.seatsLeft));
+const shortWhen = `${weekdayShort(c.startsAt)} ${monthYear(c.startsAt).split(' ')[0]} ${dayNumber(c.startsAt)}`;
+const description = `${shortWhen}, ${timeRange(c.startsAt, c.endsAt)} ET · ${priceText}. ${c.description ?? ''}`.trim().slice(0, 300);
+---
+<Base
+  title={`${c.title} — ${shortWhen} · ${settings.displayName}`}
+  description={description}
+  ogImage={og}
+  jsonLd={eventLd(c, settings, pageUrl, og)}
+  active="classes"
+>
+  <nav class="crumbs lbl" aria-label="Breadcrumb"><a href="/#classes">← All classes</a></nav>
+  <article class="class-page">
+    <div>
+      <p class="lbl" style="color:var(--mute)">Class</p>
+      <h1>{c.title}</h1>
+      <p class="when"><time datetime={c.startsAt.toISOString()}>{longDate(c.startsAt)}</time><br />{timeRange(c.startsAt, c.endsAt)} ET</p>
+      {c.location && <p class="where">{c.location}</p>}
+
+      {c.image && (
+        <div class="media">
+          <Photo
+            image={c.image}
+            width={1400}
+            aspect={4 / 3}
+            widths={[700, 1400]}
+            sizes="(max-width: 760px) calc(100vw - 40px), calc(100vw - 568px)"
+            eager
+            priority
+          />
+        </div>
+      )}
+
+      {c.description && (
+        <section class="prose" aria-labelledby="about-class">
+          <h2 id="about-class">About the class</h2>
+          {paragraphs(c.description).map((p) => <p>{p}</p>)}
+        </section>
+      )}
+      {c.whatsIncluded && (
+        <section class="prose" aria-labelledby="included">
+          <h2 id="included">What’s included</h2>
+          {paragraphs(c.whatsIncluded).map((p) => <p>{p}</p>)}
+        </section>
+      )}
+      {c.whatToBring && (
+        <section class="prose" aria-labelledby="bring">
+          <h2 id="bring">What to bring</h2>
+          {paragraphs(c.whatToBring).map((p) => <p>{p}</p>)}
+        </section>
+      )}
+      {settings.cancellationPolicy && (
+        <section class="prose" aria-labelledby="policy">
+          <h2 id="policy">Cancellation policy</h2>
+          {paragraphs(settings.cancellationPolicy).map((p) => <p>{p}</p>)}
+        </section>
+      )}
+    </div>
+
+    <aside
+      class="book-card on-marigold"
+      aria-label="Book this class"
+      data-book-card
+      data-session-id={c.sessionId}
+      data-price-text={priceText}
+      data-status={c.status}
+    >
+      <p class="notice" data-cancelled hidden>Checkout cancelled. You haven’t been charged.</p>
+      <div class="price" data-price>{soldOut ? 'Sold out' : priceText}</div>
+      <div class:list={['lbl', 'seats', { low: c.status === 'low' }]} data-seats>{seatsLabel(c.status, c.seatsLeft, c.capacity)}</div>
+      <form hidden={!bookable}>
+        <label class="lbl" for="seats">Seats</label>
+        <select id="seats" name="seats">
+          {Array.from({ length: maxSeats }, (_, i) => <option value={i + 1}>{i + 1} {i === 0 ? 'seat' : 'seats'}</option>)}
+        </select>
+        <button class="btn" type="submit">Book a seat</button>
+      </form>
+      <div data-sold-out hidden={!soldOut}>
+        <a class="btn ghost" href="/#news">Get notified</a>
+        <p class="note">This class is full. Sign up to hear when the next one opens.</p>
+      </div>
+      <p class="msg" data-msg role="status" aria-live="polite"></p>
+      <p class="note">Up to {MAX_SEATS_PER_BOOKING} seats per booking. Secure checkout by Stripe. Your confirmation email has the address and details.</p>
+    </aside>
+  </article>
+</Base>
+<script>
+  import { initCheckout } from '../../scripts/checkout';
+  if (new URLSearchParams(location.search).get('cancelled')) {
+    document.querySelector<HTMLElement>('[data-cancelled]')?.removeAttribute('hidden');
+  }
+  initCheckout();
+</script>

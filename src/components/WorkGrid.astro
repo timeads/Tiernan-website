@@ -1,0 +1,45 @@
+---
+import Photo from './Photo.astro';
+import type { PortfolioItem } from '../lib/types';
+import { sizeText } from '../lib/format';
+
+interface Props {
+  items: PortfolioItem[];
+}
+const { items } = Astro.props;
+const years = [...new Set(items.map((i) => i.year).filter((y): y is number => y != null))].sort();
+const yearText = years.length === 0 ? '' : years.length === 1 ? `${years[0]}` : `${years[0]}–${years[years.length - 1]}`;
+const countText = [`${items.length} ${items.length === 1 ? 'piece' : 'pieces'}`, yearText].filter(Boolean).join(' · ');
+---
+<section class="work on-bone" id="work" aria-labelledby="work-h">
+  <div class="head">
+    <h2 id="work-h">Work</h2>
+    {items.length > 0 && <span class="lbl">{countText}</span>}
+  </div>
+  {items.length > 0 ? (
+    <ul class="grid">
+      {items.map((item, i) => (
+        <li>
+          <figure class="w">
+            <div class="frame">
+              <Photo
+                image={item.image}
+                width={1200}
+                aspect={3 / 4}
+                widths={[600, 900, 1200]}
+                sizes="(max-width: 760px) calc(50vw - 27px), calc((100vw - 192px) / 3)"
+                eager={i < 3}
+              />
+            </div>
+            <figcaption>
+              <b>{item.title}</b>
+              <span class="lbl">{[item.year, sizeText(item.sizeValue, item.sizeLabel)].filter(Boolean).join(' · ')}</span>
+            </figcaption>
+          </figure>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p>New work coming soon.</p>
+  )}
+</section>

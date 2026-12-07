@@ -79,7 +79,7 @@ sold-out dates, and has no price, service slug or description.
 - **Missing workspace or bookings module off:** answer `{ "found": false }` with 200. The site
   fails its build on this, by design.
 - **Headers:** `Access-Control-Allow-Origin: *` and
-  `Cache-Control: public, max-age=30, s-maxage=30`, as `/api/book/upcoming` already does.
+  `Cache-Control: public, max-age=30, s-maxage=30` (CORS as `/api/book/upcoming` already does).
   Nothing here is private.
 
 The site works out the status itself: past, then closed (`bookings_closed`), then sold out

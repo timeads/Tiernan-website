@@ -1,8 +1,8 @@
 import type { ImageMetadata } from 'astro';
 
-/** An image ready for <Picture>: a local asset (sample data) or a Supabase Storage URL. */
+/** An image ready for <Picture>: a file in src/assets/uploads, with its size. */
 export interface ImageRef {
-  src: ImageMetadata | string;
+  src: ImageMetadata;
   width: number;
   height: number;
   alt: string;
@@ -14,7 +14,6 @@ export interface SiteSettings {
   intro: string | null;
   bio: string | null;
   aboutPhoto: ImageRef | null;
-  heroItemId: string | null;
   instagramUrl: string | null;
   contactEmail: string | null;
   cancellationPolicy: string | null;
@@ -26,26 +25,27 @@ export type SizeLabel = 'tall' | 'across' | 'wide';
 
 export interface PortfolioItem {
   id: string;
-  slug: string;
   title: string;
   year: number | null;
   sizeValue: number | null;
   sizeLabel: SizeLabel;
   materials: string | null;
-  notes: string | null;
+  hero: boolean;
   image: ImageRef;
 }
 
-/** Same values the public-availability function returns. */
+/** Derived from seats_left, bookings_closed and the start time; same rules on the site and in the browser. */
 export type ClassStatus = 'open' | 'low' | 'sold_out' | 'closed' | 'past';
 
 export interface UpcomingClass {
   sessionId: string;
-  /** Page slug: {workshop-slug}-{yyyy-mm-dd}, unique across the site. */
+  /** Page slug: {service-slug}-{yyyy-mm-dd ET}, unique across the site. */
   slug: string;
-  workshopSlug: string;
+  serviceSlug: string;
   title: string;
   description: string | null;
+  /** Short line under the title on the home page (from the CMS class extras). */
+  summary: string | null;
   whatsIncluded: string | null;
   whatToBring: string | null;
   startsAt: Date;

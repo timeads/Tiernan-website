@@ -1,0 +1,81 @@
+{
+  "pieces": [
+    {
+      "title": "Nesting planters",
+      "image": "/src/assets/uploads/nest.jpg",
+      "year": 2025,
+      "size": 6,
+      "size_label": "tall",
+      "materials": "Glazed ceramic",
+      "alt": "",
+      "hero": true,
+      "visible": true
+    },
+    {
+      "title": "Bubble vase",
+      "image": "/src/assets/uploads/bubble.jpg",
+      "year": 2025,
+      "size": 9,
+      "size_label": "tall",
+      "materials": "Glazed ceramic",
+      "alt": "",
+      "hero": false,
+      "visible": true
+    },
+    {
+      "title": "Ruffle cup",
+      "image": "/src/assets/uploads/ruffle.jpg",
+      "year": 2025,
+      "size": 4.5,
+      "size_label": "tall",
+      "materials": "Glazed ceramic",
+      "alt": "",
+      "hero": false,
+      "visible": true
+    },
+    {
+      "title": "Oxblood planter",
+      "image": "/src/assets/uploads/oxblood.jpg",
+      "year": 2025,
+      "size": 4,
+      "size_label": "tall",
+      "materials": "Glazed ceramic",
+      "alt": "",
+      "hero": false,
+      "visible": true
+    },
+    {
+      "title": "Leaning vessel",
+      "image": "/src/assets/uploads/lean.jpg",
+      "year": 2025,
+      "size": 6,
+      "size_label": "tall",
+      "materials": "Glazed ceramic",
+      "alt": "",
+      "hero": false,
+      "visible": true
+    },
+    {
+      "title": "Folded lip vase",
+      "image": "/src/assets/uploads/fold.jpg",
+      "year": 2025,
+      "size": 5,
+      "size_label": "tall",
+      "materials": "Glazed ceramic",
+      "alt": "",
+      "hero": false,
+      "visible": true
+    },
+    {
+      "title": "Carved dish",
+      "image": "/src/assets/uploads/carved.jpg",
+      "year": 2025,
+      "size": 7,
+      "size_label": "across",
+      "materials": "Glazed ceramic",
+      "alt": "",
+      "hero": false,
+      "visible": true
+    }
+  ]
+}

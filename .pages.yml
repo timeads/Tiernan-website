@@ -1,0 +1,70 @@
+# Pages CMS (https://app.pagescms.org): the editor Tiernan uses for her pieces and site text.
+# Every save is a commit on main, and Cloudflare Pages rebuilds the site from it.
+# Classes, dates, prices and seats are NOT here: they live in Maker Business Suite.
+media:
+  input: src/assets/uploads
+  output: /src/assets/uploads
+  extensions: [jpg, jpeg, png, webp]
+
+content:
+  - name: portfolio
+    label: Pieces
+    description: Your work, in the order it shows on the site. Drag to reorder.
+    type: file
+    path: src/content/portfolio.json
+    format: json
+    fields:
+      - name: pieces
+        label: Pieces
+        type: object
+        list: true
+        fields:
+          - { name: title, label: Title, type: string, required: true }
+          - { name: image, label: Photo, type: image, required: true, description: "A sharp photo on a plain background. Shown as a tall (3:4) crop." }
+          - { name: year, label: Year, type: number }
+          - { name: size, label: Size (inches), type: number }
+          - name: size_label
+            label: Measured
+            type: select
+            default: tall
+            options:
+              values: [tall, across, wide]
+          - { name: materials, label: Materials, type: string }
+          - { name: alt, label: Photo description, type: string, description: "For screen readers. Leave empty to use “{title}, ceramic piece by Tiernan Alexander”." }
+          - { name: hero, label: Top of the page, type: boolean, default: false, description: "Show this piece in the big photo at the top. If more than one is ticked, the first one wins." }
+          - { name: visible, label: Show on site, type: boolean, default: true }
+
+  - name: site
+    label: Site text
+    type: file
+    path: src/content/site.json
+    format: json
+    fields:
+      - { name: display_name, label: Name, type: string, required: true }
+      - { name: tagline, label: Header line, type: string }
+      - { name: intro, label: Intro, type: text }
+      - { name: bio, label: About, type: text, description: "Leave a blank line between paragraphs." }
+      - { name: about_photo, label: About photo, type: image }
+      - { name: instagram_url, label: Instagram link, type: string }
+      - { name: contact_email, label: Public email, type: string }
+      - { name: cancellation_policy, label: Cancellation policy, type: text, description: "Shown on every class page." }
+      - { name: seo_title, label: Search title, type: string }
+      - { name: seo_description, label: Search description, type: text }
+
+  - name: classes
+    label: Class extras
+    description: Optional photo and details for each class. Dates, prices and seats come from the booking app.
+    type: file
+    path: src/content/classes.json
+    format: json
+    fields:
+      - name: classes
+        label: Classes
+        type: object
+        list: true
+        fields:
+          - { name: service, label: Booking app class slug, type: string, required: true, description: "The class's slug in Maker Business Suite, e.g. intro-to-clay." }
+          - { name: image, label: Photo, type: image }
+          - { name: summary, label: Short line, type: string, description: "Shown under the title on the home page, e.g. “Clay, tools and firing included”." }
+          - { name: whats_included, label: What’s included, type: text }
+          - { name: what_to_bring, label: What to bring, type: text }

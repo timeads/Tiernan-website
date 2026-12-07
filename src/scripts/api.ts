@@ -1,7 +1,8 @@
-/** Edge function access. URL and tenant come from <body data-*>, set at build time. */
-export const functionsUrl = document.body.dataset.functionsUrl ?? '';
-export const tenant = document.body.dataset.tenant ?? 'tiernan';
-export const live = Boolean(functionsUrl);
+/** Live seats from Maker Business Suite. The URL comes from <body data-classes-url>, set at build time. */
+export const classesUrl = document.body.dataset.classesUrl ?? '';
+export const live = Boolean(classesUrl);
+
+const LOW_SEATS = 3;
 
 export type ClassStatus = 'open' | 'low' | 'sold_out' | 'closed' | 'past';
 export interface Availability {
@@ -11,19 +12,21 @@ export interface Availability {
   status: ClassStatus;
 }
 
-export async function postJson<T>(fn: string, body: unknown): Promise<{ ok: boolean; status: number; data: T }> {
-  const res = await fetch(`${functionsUrl}/${fn}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  let data: T;
-  try {
-    data = (await res.json()) as T;
-  } catch {
-    data = {} as T;
-  }
-  return { ok: res.ok, status: res.status, data };
+interface SuiteRow {
+  session_id: string;
+  seats_left: number;
+  capacity: number;
+  starts_at: string;
+  bookings_closed?: boolean | null;
+}
+
+/** Same rules as statusFor() in src/lib/format.ts. */
+export function statusOf(r: SuiteRow, now = Date.now()): ClassStatus {
+  if (new Date(r.starts_at).getTime() <= now) return 'past';
+  if (r.bookings_closed) return 'closed';
+  if (r.seats_left <= 0) return 'sold_out';
+  if (r.seats_left <= LOW_SEATS) return 'low';
+  return 'open';
 }
 
 let availability: Promise<Map<string, Availability>> | null = null;
@@ -31,9 +34,17 @@ let availability: Promise<Map<string, Availability>> | null = null;
 /** One fetch per page load; failures leave the build-time numbers in place. */
 export function getAvailability(): Promise<Map<string, Availability>> {
   if (!live) return Promise.resolve(new Map());
-  availability ??= fetch(`${functionsUrl}/public-availability?tenant=${encodeURIComponent(tenant)}`)
-    .then((r) => (r.ok ? (r.json() as Promise<Availability[]>) : []))
-    .then((rows) => new Map(rows.map((r) => [r.session_id, r])))
+  availability ??= fetch(classesUrl, { headers: { Accept: 'application/json' } })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((body: { found?: boolean; classes?: SuiteRow[] } | null) => {
+      const rows = body?.found && Array.isArray(body.classes) ? body.classes : [];
+      return new Map(
+        rows.map((r) => [
+          r.session_id,
+          { session_id: r.session_id, seats_left: Math.max(0, r.seats_left), capacity: r.capacity, status: statusOf(r) },
+        ]),
+      );
+    })
     .catch(() => new Map());
   return availability;
 }

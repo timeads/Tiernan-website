@@ -1,27 +1,44 @@
-/** Class page: live seats, seat picker and Book a seat → Stripe Checkout. */
-import { getAvailability, live, postJson, seatsText, tenant, type Availability } from './api';
+/**
+ * Class page: live seats, and the booking and waitlist forms. Both forms post
+ * straight to Maker Business Suite (they work without JS); this only checks
+ * the fields, shows "Opening checkout…" and reads the suite's answer from the URL.
+ */
+import { getAvailability, live, seatsText, type Availability } from './api';
 
 const MAX = 4;
 
-interface CheckoutResponse {
-  url?: string;
-  error?: 'sold_out' | 'not_enough_seats' | string;
-  seats_left?: number;
-}
+const ERRORS: Record<string, string> = {
+  details: 'Check your name and email, then try again.',
+  full: 'Not enough seats left for that. Choose fewer seats, or join the waitlist.',
+  taken: 'Not enough seats left for that. Choose fewer seats, or join the waitlist.',
+  gone: 'That date isn’t open for booking any more.',
+  payments_off: 'Online booking isn’t open right now. Please email to book a seat.',
+  failed: 'Something went wrong opening checkout. Please try again.',
+};
+const NOTICES: Record<string, string> = {
+  cancelled: 'Checkout cancelled. You haven’t been charged.',
+  waitlisted: 'You’re on the waitlist. We’ll email you if a seat opens up.',
+};
+
+const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
 export function initCheckout() {
   const card = document.querySelector<HTMLElement>('[data-book-card]');
   if (!card) return;
-  const form = card.querySelector<HTMLFormElement>('form')!;
-  const select = card.querySelector<HTMLSelectElement>('select[name="seats"]');
-  const button = card.querySelector<HTMLButtonElement>('button[type="submit"]');
+  const bookForm = card.querySelector<HTMLFormElement>('form[data-book-form]')!;
+  const waitForm = card.querySelector<HTMLFormElement>('form[data-waitlist-form]')!;
+  const select = bookForm.querySelector<HTMLSelectElement>('select[name="seats"]');
   const priceEl = card.querySelector<HTMLElement>('[data-price]')!;
   const seatsEl = card.querySelector<HTMLElement>('[data-seats]')!;
   const msg = card.querySelector<HTMLElement>('[data-msg]')!;
-  const soldOutBlock = card.querySelector<HTMLElement>('[data-sold-out]')!;
   const sessionId = card.dataset.sessionId!;
   const priceText = card.dataset.priceText ?? '';
-  const label = button?.textContent ?? 'Book a seat';
+  let latest: Availability | null = null;
+
+  const say = (text: string, tone: 'error' | 'ok' | '' = '') => {
+    msg.textContent = text;
+    msg.dataset.tone = tone;
+  };
 
   const setSeatOptions = (left: number) => {
     if (!select) return;
@@ -37,69 +54,89 @@ export function initCheckout() {
   };
 
   const apply = (a: Availability) => {
+    latest = a;
     card.dataset.status = a.status;
     priceEl.textContent = a.status === 'sold_out' ? 'Sold out' : priceText;
     seatsEl.textContent = seatsText(a);
     seatsEl.classList.toggle('low', a.status === 'low');
     const bookable = a.status === 'open' || a.status === 'low';
-    form.hidden = !bookable;
-    soldOutBlock.hidden = a.status !== 'sold_out';
+    bookForm.hidden = !bookable;
+    waitForm.hidden = a.status !== 'sold_out';
     if (bookable) setSeatOptions(a.seats_left);
   };
 
-  const reset = () => {
-    if (!button) return;
-    button.disabled = false;
-    button.removeAttribute('aria-busy');
-    button.textContent = label;
-  };
-
-  const say = (html: string) => {
-    msg.innerHTML = html;
-  };
+  // The suite sends people back here with ?error= or ?notice= (see docs/DATA_CONTRACT.md).
+  const params = new URLSearchParams(location.search);
+  const error = params.get('error');
+  const notice = params.get('notice');
+  if (error) say(ERRORS[error] ?? ERRORS.failed!, 'error');
+  else if (notice && NOTICES[notice]) say(NOTICES[notice]!, 'ok');
 
   getAvailability().then((m) => {
     const a = m.get(sessionId);
-    if (a) apply(a);
-  });
-
-  // Coming back from Stripe with the back button restores the page from bfcache.
-  window.addEventListener('pageshow', (e) => {
-    if (e.persisted) reset();
-  });
-
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!button || button.disabled) return;
-    say('');
-    if (!live) {
-      say('Booking isn’t connected on this preview yet.');
-      return;
+    if (!a) return;
+    apply(a);
+    if ((error === 'full' || error === 'taken') && a.status !== 'sold_out') {
+      say(`Only ${a.seats_left} ${a.seats_left === 1 ? 'seat' : 'seats'} left. Choose fewer seats.`, 'error');
     }
-    const seats = Number(select?.value ?? 1);
-    button.disabled = true;
-    button.setAttribute('aria-busy', 'true');
-    button.textContent = 'Opening checkout…';
-    try {
-      const { ok, data } = await postJson<CheckoutResponse>('create-checkout', { tenant, session_id: sessionId, seats });
-      if (ok && data.url) {
-        window.location.assign(data.url);
+  });
+
+  const guard = (form: HTMLFormElement, busyText: string) => {
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const label = button.textContent ?? '';
+    // With JS we show our own messages; without it the browser's required/email checks apply.
+    form.noValidate = true;
+    const reset = () => {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      button.textContent = label;
+    };
+    // Back from Stripe with the browser's back button restores the page from bfcache.
+    window.addEventListener('pageshow', (e) => e.persisted && reset());
+
+    form.addEventListener('submit', (e) => {
+      const name = form.querySelector<HTMLInputElement>('input[name="name"]')!;
+      const email = form.querySelector<HTMLInputElement>('input[name="email"]')!;
+      for (const el of [name, email]) el.removeAttribute('aria-invalid');
+      if (!live) {
+        e.preventDefault();
+        say('Booking isn’t connected on this preview yet.', 'error');
         return;
       }
-      reset();
-      if (data.error === 'sold_out') {
-        apply({ session_id: sessionId, seats_left: 0, capacity: 0, status: 'sold_out' });
-        say('That class just sold out. <a href="/#news">Get notified</a> when the next one opens.');
-      } else if (data.error === 'not_enough_seats' && typeof data.seats_left === 'number') {
-        setSeatOptions(data.seats_left);
-        const n = data.seats_left;
-        say(`Only ${n} ${n === 1 ? 'seat' : 'seats'} left. Choose fewer seats.`);
-      } else {
-        say('Something went wrong opening checkout. Please try again.');
+      if (!name.value.trim()) {
+        e.preventDefault();
+        name.setAttribute('aria-invalid', 'true');
+        name.focus();
+        say('Enter your name.', 'error');
+        return;
       }
-    } catch {
-      reset();
-      say('Couldn’t reach checkout. Check your connection and try again.');
-    }
-  });
+      if (!isEmail(email.value.trim())) {
+        e.preventDefault();
+        email.setAttribute('aria-invalid', 'true');
+        email.focus();
+        say('Enter a valid email address.', 'error');
+        return;
+      }
+      if (form === bookForm && latest && select && Number(select.value) > latest.seats_left) {
+        e.preventDefault();
+        setSeatOptions(latest.seats_left);
+        say(`Only ${latest.seats_left} ${latest.seats_left === 1 ? 'seat' : 'seats'} left. Choose fewer seats.`, 'error');
+        return;
+      }
+      if (button.disabled) {
+        e.preventDefault();
+        return;
+      }
+      say('');
+      // Let the browser post the form; disable on the next tick so the submit still goes through.
+      setTimeout(() => {
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        button.textContent = busyText;
+      });
+    });
+  };
+
+  guard(bookForm, 'Opening checkout…');
+  guard(waitForm, 'Adding you…');
 }

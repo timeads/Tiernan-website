@@ -1,114 +1,141 @@
-# Data contract: site ⇄ TuftBooking
+# Data contract
 
-What this site reads and calls. The TuftBooking sessions (Phases 1–4) should build the views
-and functions to match. If one side needs to change, update this file in both repos.
+The site has two sources:
 
-All reads use the **anon key** and filter on `tenant_slug`. All times are `timestamptz` (UTC);
-the site formats them in America/New_York with "ET".
+1. **Content in this repo**, edited in Pages CMS: pieces, site text and optional class extras.
+2. **Maker Business Suite** (`timeads/Maker-business-suite`), workspace `tiernan`: class
+   dates, prices, seats, checkout and waitlist.
 
-## Views (anon `select` only)
+There are no keys in the site. It reads one public JSON endpoint and posts plain HTML forms.
 
-### `public_site_settings`: one row per tenant that has a `site_url`
+---
 
-| column | type | notes |
-|---|---|---|
-| tenant_slug | text | |
-| display_name | text, not null | Hero splits it at the first space onto two lines |
-| tagline | text | Header bar label |
-| intro | text | Hero paragraph |
-| bio | text | Plain text; blank lines separate paragraphs |
-| about_photo_path | text | Path in the `portfolio` bucket |
-| about_photo_width, about_photo_height | int | Needed to render the about photo; it's skipped without them |
-| hero_item_id | uuid | Falls back to the first visible piece |
-| instagram_url, contact_email | text | Footer links |
-| cancellation_policy | text | Shown on every class page |
-| seo_title, seo_description | text | Fall back to display_name / intro |
+## 1. Content files (`.pages.yml` ⇄ `src/lib/content.ts`)
 
-**No row means a failed build** (by design).
+Photos go to `src/assets/uploads/` and are written into JSON as `/src/assets/uploads/<file>`.
+Allowed: jpg, jpeg, png, webp. Astro makes AVIF/WebP/JPEG at build time.
 
-### `public_portfolio`: visible items only (`is_visible = true`)
+| File | Shape |
+|---|---|
+| `src/content/site.json` | `display_name` (required), `tagline`, `intro`, `bio` (blank line = new paragraph), `about_photo`, `instagram_url`, `contact_email`, `cancellation_policy`, `seo_title`, `seo_description` |
+| `src/content/portfolio.json` | `{ "pieces": [ { title*, image*, year, size, size_label: tall\|across\|wide, materials, alt, hero, visible } ] }`. Order in the file is the order on the site. First piece with `hero: true` is the big photo (fallback: first piece) and is left out of the grid |
+| `src/content/classes.json` | `{ "classes": [ { service*, image, summary, whats_included, what_to_bring } ] }`. `service` is the class's slug in the suite. Rows that match no suite class are ignored |
 
-| column | type | notes |
-|---|---|---|
-| tenant_slug, id, slug, title | | |
-| year | int | |
-| size_value | numeric | Shown as "9 in tall" |
-| size_label | 'tall' \| 'across' \| 'wide' | |
-| materials, notes | text | Not shown yet (reserved for /work/[slug]) |
-| image_path | text, not null | Path in the `portfolio` bucket |
-| image_width, image_height | int | From the CMS upload; 3:4 is assumed if null |
-| alt_text | text | Fallback: "{title}, ceramic piece by {display_name}" |
-| sort_order | int | Site order (ties broken by id) |
+A save that breaks these rules fails the build, and Cloudflare keeps the last good deploy.
 
-### `public_classes`: one row per bookable session
+---
 
-Published workshops, non-private sessions, tenants with a `site_url`. **No customer data.**
-The site also filters `starts_at > now()` at build time.
+## 2. Maker Business Suite
 
-| column | type | notes |
-|---|---|---|
-| tenant_slug | text | |
-| session_id | uuid | Matches `public-availability` and `create-checkout` |
-| workshop_slug | text | Page URL is `/classes/{workshop_slug}-{yyyy-mm-dd ET}` |
-| title, description | text | |
-| whats_included, what_to_bring | text | The first line of whats_included also appears on the home page row |
-| starts_at, ends_at | timestamptz | |
-| location | text | Address text; used in Event JSON-LD |
-| price_cents | int | |
-| currency | text | default 'usd' |
-| capacity | int | Session capacity, or the capacity-group limit |
-| seats_left | int | capacity − booked − active holds (same number as `public-availability`) |
-| is_closed | boolean | Booking closed by the admin |
-| image_path | text | Path in the `classes` bucket |
-| image_width, image_height | int | Needed to render the class image |
-| eventbrite_url | text | Non-null on any row shows "Also listed on Eventbrite" |
+`PUBLIC_BOOKING_URL` is the suite's origin. `PUBLIC_BOOKING_WORKSPACE` is `tiernan`.
 
-## Storage
+### What Tiernan's workspace needs
 
-Public buckets `portfolio` and `classes`. URL:
-`{SUPABASE_URL}/storage/v1/object/public/{bucket}/{path}`. Astro downloads each image at build
-time and outputs AVIF/WebP/JPEG, so Storage serves only the build, not visitors.
+- **Bookings module** open on her plan.
+- **Stripe payouts** connected and ready, through Stripe Connect Standard on her own Stripe
+  account. Without it the suite answers `payments_off`.
+- **Workshop services** with a price, **not linked to a Shopify product**. A service with
+  `shop_product_id` is treated as sold in a shop, and `reserve` refuses it.
+- **Booking form questions** all optional, or none. The site sends no custom answers, so a
+  required question makes every booking fail with `details`.
 
-## Edge functions
+### 2.1 `GET /api/book/classes?workspace=tiernan`: **new, to add in the suite**
 
-CORS must allow the tenant's `site_url`, `https://*.<project>.pages.dev` previews and
-`http://localhost:4321`.
-
-### `GET public-availability?tenant=tiernan`
+The site reads this at build time (class list and pages) and in the browser (live seats).
+The existing `/api/book/upcoming` doesn't fit: it lists only Shopify-linked workshops, drops
+sold-out dates, and has no price, service slug or description.
 
 ```json
-[{ "session_id": "uuid", "seats_left": 3, "capacity": 10, "status": "low" }]
+{
+  "found": true,
+  "classes": [
+    {
+      "session_id": "uuid",
+      "service_slug": "intro-to-clay",
+      "service_name": "Intro to clay: hand-build a planter",
+      "description": "plain text",
+      "location": "Studio address",
+      "starts_at": "2027-01-16T15:00:00Z",
+      "ends_at": "2027-01-16T21:00:00Z",
+      "price_cents": 16500,
+      "currency": "usd",
+      "capacity": 10,
+      "seats_left": 3,
+      "bookings_closed": false,
+      "eventbrite_url": "https://www.eventbrite.com/e/123"
+    }
+  ]
+}
 ```
-`status`: `open | low | sold_out | closed | past` ("low" = 1–3 seats left). Sessions missing
-from the response keep their build-time state. Cache 30s.
 
-### `POST create-checkout`
+- **Which sessions:** active `workshop` services of the workspace that are not shop-linked.
+  Sessions that are not cancelled, not private, start in the future and start within 400 days.
+  **Include sold-out and closed sessions** (the site shows "Sold out" and the waitlist).
+- **`seats_left`:** the same figure `hold_booking` checks against, using `private.seats_left`,
+  so shared seat groups and active holds count.
+- **`capacity`:** the session's capacity, or its seat group's.
+- **`eventbrite_url`:** `https://www.eventbrite.com/e/{event_id}` from `eventbrite_listings`
+  when the session is listed there; otherwise null.
+- **Missing workspace or bookings module off:** answer `{ "found": false }` with 200. The site
+  fails its build on this, by design.
+- **Headers:** `Access-Control-Allow-Origin: *` and
+  `Cache-Control: public, max-age=30, s-maxage=30`, as `/api/book/upcoming` already does.
+  Nothing here is private.
 
-Request: `{ "tenant": "tiernan", "session_id": "uuid", "seats": 1 }` (seats 1–4)
+The site works out the status itself: past, then closed (`bookings_closed`), then sold out
+(`seats_left` ≤ 0), then low (1–3 left), then open.
 
-| Response | Site shows |
+### 2.2 `POST /api/book/reserve`: exists; add `return_to`
+
+The class page posts a normal form (`application/x-www-form-urlencoded`), so it works without JS:
+
+| field | value |
 |---|---|
-| `200 { "url": "https://checkout.stripe.com/..." }` | Redirects to it |
-| `409 { "error": "sold_out" }` | "That class just sold out. Get notified when the next one opens." and switches to the sold-out state |
-| `409 { "error": "not_enough_seats", "seats_left": N }` | "Only N seats left. Choose fewer seats." and limits the picker to N |
-| anything else | Generic retry message |
+| workspace | `tiernan` |
+| service | service slug |
+| session | session uuid |
+| seats | 1–4 (the suite allows up to 10; the site caps at 4 and at seats left) |
+| name, email | required |
+| website | honeypot, always empty |
+| return_to | the class page URL, e.g. `https://<her domain>/classes/intro-to-clay-2027-01-16` |
 
-`success_url`: `{site_url}/booking/success?session_id={CHECKOUT_SESSION_ID}`.
-`cancel_url`: `{site_url}/classes/{page slug}?cancelled=1`. Use the page slug format above.
-The view gives the function the parts it needs.
+Today the suite answers 303 to Stripe Checkout, or back to its own `/book/...` page on errors.
+On success Stripe returns to the suite's `/booking/paid`, which confirms the payment and opens
+the customer's manage-booking page. **Keep that as it is.**
 
-### `POST newsletter-subscribe`
+**Change requested:** accept `return_to` when its origin is on an allowlist for the workspace
+(for example a "Website address" setting under Bookings). If it's allowed:
 
-- **JSON** (JS enabled): `{ "tenant", "email", "website", "source": "site" }`.
-  `website` is the honeypot: if it's non-empty, return 200 and store nothing.
-  Return 2xx on success (including already subscribed) and 400/422 for a bad email.
-- **Form-encoded** (no JS): fields `tenant`, `email`, `website`. Respond
-  `303 Location: {site_url}/newsletter/thanks`.
+- Use `{return_to}?notice=cancelled` as Stripe's `cancel_url`.
+- Redirect errors to `{return_to}?error=<reason>`, where the reason is one of `details`,
+  `phone`, `gone`, `full`, `taken`, `payments_off` or `failed`.
+- Optional: show a "Back to {site}" link on the manage-booking page.
 
-## Not covered yet
-- `/booking/success` shows a generic "You're booked." Showing the class details would need a
-  small public endpoint that resolves a Stripe Checkout session id to the class (title and
-  date only). Optional.
-- Waitlist (Phase 6): sold-out buttons say "Get notified" and link to `/#news`. Swap the
-  link in `src/scripts/live-rows.ts`, `ClassRow.astro` and the class page once
-  `waitlist-join` exists.
+Ignore `return_to` when its origin isn't allowed. Without it, behavior stays exactly as today.
+The site already reads these `error` and `notice` values and shows a message for each.
+
+### 2.3 `POST /api/book/waitlist`: exists; add `return_to`
+
+Fields: `workspace`, `service`, `session`, `name`, `email`, `website`, `return_to`.
+**Change requested:** the same allowlist. Redirect to `{return_to}?notice=waitlisted` on
+success and `{return_to}?error=details|gone|failed` on failure.
+
+### 2.4 Rebuilds
+
+A new date, a changed price or a renamed class appears on the site after its next build. Seat
+counts and sold-out status are live and don't need a build.
+
+- `.github/workflows/scheduled-rebuild.yml` calls the Cloudflare deploy hook every 6 hours.
+  Set it up with the repo secret `CF_PAGES_DEPLOY_HOOK`.
+- **Optional suite addition:** call the workspace's deploy hook, debounced about 60s, when a
+  session or service is added, moved, cancelled or edited. Then the site updates within a
+  couple of minutes.
+
+---
+
+## Newsletter
+
+Not part of the suite. The form posts to `PUBLIC_NEWSLETTER_ACTION`, a hosted provider's
+form URL (Buttondown, Kit, Mailchimp and similar). The email field is named by
+`PUBLIC_NEWSLETTER_FIELD`. Without a provider, the section shows an email link to
+`contact_email`.

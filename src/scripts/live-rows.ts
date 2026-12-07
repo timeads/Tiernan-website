@@ -1,8 +1,6 @@
 /** Home page: refresh seats on each class row from public-availability. */
 import { getAvailability, seatsText, type Availability } from './api';
 
-const NOTIFY_HREF = '/#news'; // Phase 6 swaps this for the waitlist.
-
 function setButton(btn: HTMLAnchorElement, text: string, href: string, ghost: boolean, context: string) {
   btn.href = href;
   btn.classList.toggle('ghost', ghost);
@@ -25,7 +23,7 @@ function apply(row: HTMLElement, a: Availability) {
     seats.classList.toggle('low', a.status === 'low');
   }
   if (!btn) return;
-  if (a.status === 'sold_out') setButton(btn, 'Get notified', NOTIFY_HREF, true, context);
+  if (a.status === 'sold_out') setButton(btn, 'Join the waitlist', `${href}#waitlist`, true, context);
   else if (a.status === 'closed' || a.status === 'past') setButton(btn, 'Details', href, true, context);
   else setButton(btn, 'Book a seat', href, false, context);
 }

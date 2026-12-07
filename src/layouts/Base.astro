@@ -3,8 +3,8 @@ import '../styles/global.css';
 import archivoUrl from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import { getSiteSettings } from '../lib/data';
-import { functionsUrl, liveEnabled, tenantSlug, useSampleData } from '../lib/config';
+import { siteSettings as settings } from '../lib/content';
+import { endpoints, liveEnabled, useSampleClasses } from '../lib/config';
 
 interface Props {
   title?: string;
@@ -18,14 +18,13 @@ interface Props {
   active?: 'work' | 'classes' | 'about' | 'news' | null;
 }
 
-const settings = await getSiteSettings();
 const {
   title = settings.seoTitle || settings.displayName,
   description = settings.seoDescription || settings.intro || '',
   ogImage,
   ogType = 'website',
   jsonLd,
-  noindex = useSampleData,
+  noindex = useSampleClasses,
   active = null,
 } = Astro.props;
 
@@ -66,7 +65,7 @@ const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : null;
 
     {ld && <script type="application/ld+json" set:html={ld} />}
   </head>
-  <body data-functions-url={liveEnabled ? functionsUrl : ''} data-tenant={tenantSlug}>
+  <body data-classes-url={liveEnabled ? endpoints.classes : ''}>
     <a class="skip" href="#main">Skip to content</a>
     <Header tagline={settings.tagline} active={active} />
     <main id="main">

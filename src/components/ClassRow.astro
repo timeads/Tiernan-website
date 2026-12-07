@@ -10,8 +10,7 @@ const href = `/classes/${c.slug}`;
 const priceText = price(c.priceCents, c.currency);
 const soldOut = c.status === 'sold_out';
 const closed = c.status === 'closed' || c.status === 'past';
-const included = c.whatsIncluded?.split('\n')[0]?.trim();
-const details = [`${weekdayShort(c.startsAt)} ${timeRange(c.startsAt, c.endsAt)}`, included].filter(Boolean).join(' · ');
+const details = [`${weekdayShort(c.startsAt)} ${timeRange(c.startsAt, c.endsAt)}`, c.summary].filter(Boolean).join(' · ');
 const shortDate = `${monthYear(c.startsAt).split(' ')[0]} ${dayNumber(c.startsAt)}`;
 ---
 <li
@@ -34,7 +33,7 @@ const shortDate = `${monthYear(c.startsAt).split(' ')[0]} ${dayNumber(c.startsAt
     <div class:list={['lbl', 'seats', { low: c.status === 'low' }]} data-seats>{seatsLabel(c.status, c.seatsLeft, c.capacity)}</div>
   </div>
   {soldOut ? (
-    <a class="btn ghost" data-book href="/#news">Get notified<span class="sr-only">: {c.title}, {shortDate}</span></a>
+    <a class="btn ghost" data-book href={`${href}#waitlist`}>Join the waitlist<span class="sr-only">: {c.title}, {shortDate}</span></a>
   ) : closed ? (
     <a class="btn ghost" data-book href={href}>Details<span class="sr-only">: {c.title}, {shortDate}</span></a>
   ) : (

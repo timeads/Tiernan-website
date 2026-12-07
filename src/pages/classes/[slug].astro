@@ -2,9 +2,10 @@
 import Photo from '../../components/Photo.astro';
 import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
-import { getSiteSettings, getUpcomingClasses, getHeroItem } from '../../lib/data';
+import { siteSettings as settings, heroItem as hero } from '../../lib/content';
+import { getUpcomingClasses } from '../../lib/classes';
 import { longDate, timeRange, price, seatsLabel, paragraphs, dayNumber, monthYear, weekdayShort } from '../../lib/format';
-import { MAX_SEATS_PER_BOOKING } from '../../lib/config';
+import { MAX_SEATS_PER_BOOKING, bookingWorkspace, endpoints, liveEnabled } from '../../lib/config';
 import { ogImageUrl, eventLd } from '../../lib/seo';
 import type { UpcomingClass } from '../../lib/types';
 
@@ -14,8 +15,6 @@ export const getStaticPaths = (async () => {
 }) satisfies GetStaticPaths;
 
 const { c } = Astro.props as { c: UpcomingClass };
-const settings = await getSiteSettings();
-const hero = await getHeroItem();
 const pageUrl = new URL(`/classes/${c.slug}`, Astro.site).href;
 const og = await ogImageUrl(c.image ?? hero?.image, Astro.site);
 
@@ -35,7 +34,7 @@ const description = `${shortWhen}, ${timeRange(c.startsAt, c.endsAt)} ET · ${pr
 >
   <nav class="crumbs lbl" aria-label="Breadcrumb"><a href="/#classes">← All classes</a></nav>
   <article class="class-page">
-    <div>
+    <div class="intro">
       <p class="lbl" style="color:var(--mute)">Class</p>
       <h1>{c.title}</h1>
       <p class="when"><time datetime={c.startsAt.toISOString()}>{longDate(c.startsAt)}</time><br />{timeRange(c.startsAt, c.endsAt)} ET</p>
@@ -54,7 +53,9 @@ const description = `${shortWhen}, ${timeRange(c.startsAt, c.endsAt)} ET · ${pr
           />
         </div>
       )}
+    </div>
 
+    <div class="details">
       {c.description && (
         <section class="prose" aria-labelledby="about-class">
           <h2 id="about-class">About the class</h2>
@@ -89,29 +90,46 @@ const description = `${shortWhen}, ${timeRange(c.startsAt, c.endsAt)} ET · ${pr
       data-price-text={priceText}
       data-status={c.status}
     >
-      <p class="notice" data-cancelled hidden>Checkout cancelled. You haven’t been charged.</p>
       <div class="price" data-price>{soldOut ? 'Sold out' : priceText}</div>
       <div class:list={['lbl', 'seats', { low: c.status === 'low' }]} data-seats>{seatsLabel(c.status, c.seatsLeft, c.capacity)}</div>
-      <form hidden={!bookable}>
+      <p class="msg" data-msg role="status" aria-live="polite"></p>
+
+      <!-- Both forms post to Maker Business Suite: booking opens Stripe Checkout. Hidden until live data says otherwise. -->
+      <form data-book-form method="post" action={liveEnabled ? endpoints.reserve : undefined} hidden={!bookable}>
+        <input type="hidden" name="workspace" value={bookingWorkspace} />
+        <input type="hidden" name="service" value={c.serviceSlug} />
+        <input type="hidden" name="session" value={c.sessionId} />
+        <input type="hidden" name="return_to" value={pageUrl} />
         <label class="lbl" for="seats">Seats</label>
         <select id="seats" name="seats">
           {Array.from({ length: maxSeats }, (_, i) => <option value={i + 1}>{i + 1} {i === 0 ? 'seat' : 'seats'}</option>)}
         </select>
+        <label class="lbl" for="book-name">Your name</label>
+        <input id="book-name" name="name" type="text" autocomplete="name" required maxlength="120" />
+        <label class="lbl" for="book-email">Email</label>
+        <input id="book-email" name="email" type="email" autocomplete="email" required />
+        <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" type="text" tabindex="-1" autocomplete="off" /></label></div>
         <button class="btn" type="submit">Book a seat</button>
+        <p class="note">Up to {MAX_SEATS_PER_BOOKING} seats per booking. You’ll pay on the next page, through Stripe. Your confirmation email has the address and details.</p>
       </form>
-      <div data-sold-out hidden={!soldOut}>
-        <a class="btn ghost" href="/#news">Get notified</a>
-        <p class="note">This class is full. Sign up to hear when the next one opens.</p>
-      </div>
-      <p class="msg" data-msg role="status" aria-live="polite"></p>
-      <p class="note">Up to {MAX_SEATS_PER_BOOKING} seats per booking. Secure checkout by Stripe. Your confirmation email has the address and details.</p>
+
+      <form data-waitlist-form id="waitlist" method="post" action={liveEnabled ? endpoints.waitlist : undefined} hidden={!soldOut}>
+        <input type="hidden" name="workspace" value={bookingWorkspace} />
+        <input type="hidden" name="service" value={c.serviceSlug} />
+        <input type="hidden" name="session" value={c.sessionId} />
+        <input type="hidden" name="return_to" value={pageUrl} />
+        <p class="note first">This class is full. Join the waitlist and you’ll get an email if a seat opens up.</p>
+        <label class="lbl" for="wait-name">Your name</label>
+        <input id="wait-name" name="name" type="text" autocomplete="name" required maxlength="120" />
+        <label class="lbl" for="wait-email">Email</label>
+        <input id="wait-email" name="email" type="email" autocomplete="email" required />
+        <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" type="text" tabindex="-1" autocomplete="off" /></label></div>
+        <button class="btn ghost" type="submit">Join the waitlist</button>
+      </form>
     </aside>
   </article>
 </Base>
 <script>
   import { initCheckout } from '../../scripts/checkout';
-  if (new URLSearchParams(location.search).get('cancelled')) {
-    document.querySelector<HTMLElement>('[data-cancelled]')?.removeAttribute('hidden');
-  }
   initCheckout();
 </script>

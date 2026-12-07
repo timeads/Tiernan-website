@@ -2,13 +2,15 @@
 import Photo from './Photo.astro';
 import type { SiteSettings } from '../lib/types';
 import { paragraphs } from '../lib/format';
-import { functionsUrl, liveEnabled, tenantSlug } from '../lib/config';
+import { newsletterAction } from '../lib/config';
 
 interface Props {
   settings: SiteSettings;
 }
 const { settings } = Astro.props;
 const bio = paragraphs(settings.bio);
+// Field name the provider expects: Buttondown "email", Kit "email_address", Mailchimp "EMAIL".
+const emailField = import.meta.env.PUBLIC_NEWSLETTER_FIELD || 'email';
 ---
 <section class="bottom on-dark" aria-label="About and newsletter">
   <div id="about">
@@ -23,22 +25,17 @@ const bio = paragraphs(settings.bio);
   <div id="news">
     <h2>Hear about new classes first</h2>
     <p>One email when a new class opens. Nothing else.</p>
-    <form
-      class="signup"
-      data-newsletter
-      method="post"
-      action={liveEnabled ? `${functionsUrl}/newsletter-subscribe` : '/newsletter/thanks'}
-      novalidate
-    >
-      <input type="hidden" name="tenant" value={tenantSlug} />
-      <label class="sr-only" for="nl-email">Email address</label>
-      <input id="nl-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com" />
-      <div class="hp" aria-hidden="true">
-        <label for="nl-website">Leave this empty</label>
-        <input id="nl-website" type="text" name="website" tabindex="-1" autocomplete="off" />
-      </div>
-      <button class="btn" type="submit">Sign up</button>
-    </form>
+    {newsletterAction ? (
+      <form class="signup" data-newsletter method="post" action={newsletterAction} novalidate>
+        <label class="sr-only" for="nl-email">Email address</label>
+        <input id="nl-email" type="email" name={emailField} required autocomplete="email" placeholder="you@example.com" />
+        <button class="btn" type="submit">Sign up</button>
+      </form>
+    ) : settings.contactEmail ? (
+      <p><a href={`mailto:${settings.contactEmail}?subject=${encodeURIComponent('Add me to your class list')}`}>Email me</a> and I’ll add you to the list.</p>
+    ) : (
+      <p>Sign-up opens soon.</p>
+    )}
     <p class="form-msg" data-newsletter-msg role="status" aria-live="polite"></p>
   </div>
 </section>

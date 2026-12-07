@@ -1,0 +1,28 @@
+# Rebuilds the site every 6 hours so new class dates from Maker Business Suite
+# appear and past ones drop off, even when nothing is saved in the CMS.
+# Seat counts are already live on the page; this is only for the class list.
+# Setup: Cloudflare Pages → Settings → Builds → Deploy hooks → create one, then
+# add its URL as the repository secret CF_PAGES_DEPLOY_HOOK.
+name: Scheduled rebuild
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Cloudflare Pages deploy hook
+        env:
+          HOOK: ${{ secrets.CF_PAGES_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "CF_PAGES_DEPLOY_HOOK is not set; nothing to do."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+          echo "Rebuild requested."

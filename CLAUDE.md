@@ -1,32 +1,38 @@
 # Tiernan Alexander — site
 
 Astro static site for ceramic artist Tiernan Alexander: portfolio + class booking.
-Data: TuftBooking's Supabase project, tenant `tiernan`, via public views + edge functions.
+- **Content** (pieces, site text, class extras): JSON in `src/content/` + photos in
+  `src/assets/uploads/`, edited by Tiernan in Pages CMS (`.pages.yml`). Each save is a commit.
+- **Classes, seats, checkout, waitlist**: Maker Business Suite (`timeads/Maker-business-suite`),
+  workspace `tiernan`, through its public `/api/book/*` endpoints.
 
 ## Rules
-- Match design-reference/index.html. Specs: docs/BUILD_PLAN.md §10.
+- Match design-reference/index.html. Specs: docs/BUILD_PLAN.md §10 (but see docs/DECISIONS.md
+  for what changed from that plan).
 - Archivo only, no serif fonts. No zoom/magnifier on photos.
-- Anon key only in this repo. All writes go through edge functions (create-checkout, newsletter-subscribe).
-- The build must fail if site settings can't load — never deploy an empty site.
-- Vanilla JS only for live seats, checkout and forms. Keep pages fast.
+- No keys or secrets in this repo. The site only reads public endpoints and posts plain forms.
+- The build must fail if content is invalid or the suite can't be read — never deploy an empty site.
+- Vanilla JS only for live seats and form checks. Booking and waitlist forms must keep working without JS.
 - Times display in America/New_York with "ET".
 
 ## Data
-- The exact view columns and function request/response shapes this site expects are in
-  docs/DATA_CONTRACT.md. Change the contract there first, then here and in TuftBooking.
-- `src/lib/data.ts` is the only place that talks to Supabase. Any query error throws.
+- What the site expects from the suite, and the content file shapes: docs/DATA_CONTRACT.md.
+  Change the contract there first, then here and in the suite.
+- `src/lib/content.ts` reads and validates the CMS files; `src/lib/classes.ts` is the only
+  place that calls the suite at build time. Both throw on bad data.
+- Fields in `.pages.yml` and the zod schemas in `content.ts` must stay in step.
 - CMS text is plain text. Render it with `{}` / `paragraphs()`, never `set:html`.
-- `USE_SAMPLE_DATA=true` builds from `src/lib/sample-data.ts` (mockup content). It sets
-  `noindex`, turns off live seats/checkout, and is refused on main-branch Cloudflare builds.
+- `USE_SAMPLE_CLASSES=true` uses `src/lib/sample-classes.ts`: noindex, booking off, refused on
+  main-branch Cloudflare builds.
 
 ## Layout of the code
 - `src/lib/config.ts` env + build guards · `format.ts` ET dates/prices · `seo.ts` OG image + JSON-LD
 - `src/components/` one component per page section · `Photo.astro` wraps `<Picture>` (AVIF/WebP)
-- `src/scripts/` client JS: `api.ts` (function calls), `live-rows.ts` (home seats),
-  `checkout.ts` (class page), `newsletter.ts`
+- `src/scripts/` client JS: `api.ts` (live seats), `live-rows.ts` (home rows),
+  `checkout.ts` (class page forms), `newsletter.ts`
 - `src/styles/global.css` tokens and all section styles
 
 ## Commands
 - npm run dev → http://localhost:4321
 - npm run build && npm run preview
-- Local without a backend: `USE_SAMPLE_DATA=true npm run dev`
+- Without the booking app: `USE_SAMPLE_CLASSES=true npm run dev`

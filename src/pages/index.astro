@@ -4,15 +4,11 @@ import Hero from '../components/Hero.astro';
 import Classes from '../components/Classes.astro';
 import WorkGrid from '../components/WorkGrid.astro';
 import AboutNewsletter from '../components/AboutNewsletter.astro';
-import { getSiteSettings, getPortfolio, getHeroItem, getUpcomingClasses } from '../lib/data';
+import { siteSettings as settings, portfolio as items, heroItem as hero } from '../lib/content';
+import { getUpcomingClasses } from '../lib/classes';
 import { ogImageUrl, personLd } from '../lib/seo';
 
-const [settings, items, hero, classes] = await Promise.all([
-  getSiteSettings(),
-  getPortfolio(),
-  getHeroItem(),
-  getUpcomingClasses(),
-]);
+const classes = await getUpcomingClasses();
 const og = await ogImageUrl(hero?.image, Astro.site);
 // The hero piece sits at the top of the page, so the gallery shows the rest (as in the mockup).
 const rest = items.filter((i) => i.id !== hero?.id);

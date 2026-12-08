@@ -73,7 +73,9 @@ sold-out dates, and has no price, service slug or description.
   **Include sold-out and closed sessions** (the site shows "Sold out" and the waitlist).
 - **`seats_left`:** the same figure `hold_booking` checks against, using `private.seats_left`,
   so shared seat groups and active holds count.
-- **`capacity`:** the session's capacity, or its seat group's.
+- **`capacity`:** the session's capacity. With a shared seat group, the smaller of the session's
+  own limit and the group's (a group shared across classes can be larger than one class holds).
+- **`bookings_closed`:** the session's own "closed" switch in the suite. There is no time cutoff.
 - **`eventbrite_url`:** `https://www.eventbrite.com/e/{event_id}` from `eventbrite_listings`
   when the session is listed there; otherwise null.
 - **Missing workspace or bookings module off:** answer `{ "found": false }` with 200. The site
@@ -112,6 +114,11 @@ the customer's manage-booking page. **Keep that as it is.**
 - Optional: show a "Back to {site}" link on the manage-booking page.
 
 Ignore `return_to` when its origin isn't allowed. Without it, behavior stays exactly as today.
+A class that was removed or switched off in the suite also comes back as `?error=gone`.
+
+**As built** (suite branch `claude/website-classes-feed`): the allowlist is the setting
+Settings → Bookings → "Your website", up to five https addresses. List both the `www` and bare
+address if the site answers on both.
 The site already reads these `error` and `notice` values and shows a message for each.
 
 ### 2.3 `POST /api/book/waitlist`: exists; add `return_to`

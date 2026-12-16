@@ -3,7 +3,7 @@
 The site has two sources:
 
 1. **Content in this repo**, edited in Pages CMS: pieces, site text and optional class extras.
-2. **Maker Business Suite** (`timeads/Maker-business-suite`), workspace `tiernan`: class
+2. **Maker Business Suite** (`timeads/Maker-business-suite`), workspace `tiernan-alexander`: class
    dates, prices, seats, checkout and waitlist.
 
 There are no keys in the site. It reads one public JSON endpoint and posts plain HTML forms.
@@ -27,7 +27,7 @@ A save that breaks these rules fails the build, and Cloudflare keeps the last go
 
 ## 2. Maker Business Suite
 
-`PUBLIC_BOOKING_URL` is the suite's origin. `PUBLIC_BOOKING_WORKSPACE` is `tiernan`.
+`PUBLIC_BOOKING_URL` is the suite's origin. `PUBLIC_BOOKING_WORKSPACE` is `tiernan-alexander`.
 
 ### What Tiernan's workspace needs
 
@@ -39,7 +39,7 @@ A save that breaks these rules fails the build, and Cloudflare keeps the last go
 - **Booking form questions** all optional, or none. The site sends no custom answers, so a
   required question makes every booking fail with `details`.
 
-### 2.1 `GET /api/book/classes?workspace=tiernan`: **new, to add in the suite**
+### 2.1 `GET /api/book/classes?workspace=tiernan-alexander`: **new, to add in the suite**
 
 The site reads this at build time (class list and pages) and in the browser (live seats).
 The existing `/api/book/upcoming` doesn't fit: it lists only Shopify-linked workshops, drops

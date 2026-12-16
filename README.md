@@ -5,7 +5,7 @@ hosted on Cloudflare Pages.
 
 - **Pieces and site text:** edited by Tiernan in [Pages CMS](https://app.pagescms.org) (`.pages.yml`).
   Each save is a commit, and Cloudflare rebuilds the site from it.
-- **Classes, seats, checkout and waitlist:** Maker Business Suite, workspace `tiernan`.
+- **Classes, seats, checkout and waitlist:** Maker Business Suite, workspace `tiernan-alexander`.
 
 Docs:
 - [docs/DATA_CONTRACT.md](docs/DATA_CONTRACT.md): what the site expects from the suite, and the content files
@@ -31,13 +31,20 @@ npm run preview
 
 ## Cloudflare Pages
 
+Project `tiernan-alexander` (tiernan-alexander.pages.dev), on Tim's Cloudflare account, serving
+tiernanalexander.com. www.tiernanalexander.com redirects there (a 301 Redirect Rule on the zone).
+
 | Setting | Value |
 |---|---|
 | Framework preset | Astro |
 | Build command | `npm run build` |
 | Output directory | `dist` |
 | Production branch | `main` |
-| Env vars | `PUBLIC_BOOKING_URL`, `PUBLIC_BOOKING_WORKSPACE=tiernan`, `PUBLIC_SITE_URL`, `NODE_VERSION=22`, optionally `PUBLIC_NEWSLETTER_ACTION` and `PUBLIC_NEWSLETTER_FIELD` |
+| Production env vars | `NODE_VERSION=22`, `PUBLIC_SITE_URL=https://tiernanalexander.com`, `PUBLIC_BOOKING_URL` (the suite's origin), `PUBLIC_BOOKING_WORKSPACE=tiernan-alexander`, optionally `PUBLIC_NEWSLETTER_ACTION` and `PUBLIC_NEWSLETTER_FIELD` |
+| Preview env vars | `NODE_VERSION=22`, `USE_SAMPLE_CLASSES=true` (sample classes, noindex, booking off) |
+
+The domain is registered at Squarespace with Cloudflare's nameservers. Mail to
+me@tiernanalexander.com is forwarded by Cloudflare Email Routing.
 
 Then create a deploy hook (Settings → Builds → Deploy hooks) and add its URL as the GitHub repo
 secret `CF_PAGES_DEPLOY_HOOK`, for the 6-hourly rebuild that picks up new class dates.

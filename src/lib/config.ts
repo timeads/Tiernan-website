@@ -10,7 +10,7 @@ export const MAX_SEATS_PER_BOOKING = 4;
 
 /** Maker Business Suite: classes, seats, checkout and waitlist. */
 export const bookingUrl = env.PUBLIC_BOOKING_URL?.replace(/\/+$/, '') || '';
-export const bookingWorkspace = env.PUBLIC_BOOKING_WORKSPACE || 'tiernan';
+export const bookingWorkspace = env.PUBLIC_BOOKING_WORKSPACE || 'tiernan-alexander';
 export const newsletterAction = env.PUBLIC_NEWSLETTER_ACTION || '';
 
 const sampleFlag = (env.USE_SAMPLE_CLASSES ?? process.env.USE_SAMPLE_CLASSES) === 'true';

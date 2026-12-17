@@ -142,11 +142,12 @@ counts and sold-out status are live and don't need a build.
 
 ---
 
-## 3. Site content from the suite: **planned** (replaces §1 when live)
+## 3. Site content from the suite: **site side built; suite side in progress** (replaces §1 when switched)
 
-Brief: `docs/SITE_CONTENT_BRIEF.md`. Until Tiernan's first publish in the suite, §1 still
-applies. Afterwards the build reads content from the suite and the files in `src/content/` and
-`src/assets/uploads/` are retired.
+Brief: `docs/SITE_CONTENT_BRIEF.md`. The site picks its source with `CONTENT_SOURCE`
+(`files`, the default, is §1; `suite` is this section). Switching is settings only: README,
+"Moving content to the suite's Website tool". With `suite`, a `found:false` answer or an
+unreachable suite fails the build, as for classes.
 
 ### 3.1 `GET /api/site/content?workspace=tiernan-alexander`
 

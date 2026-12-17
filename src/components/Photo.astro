@@ -23,18 +23,23 @@ const ratio = aspect ?? image.width / image.height;
 const width = Math.round(Math.min(maxWidth, image.width, image.height * ratio));
 const height = Math.round(width / ratio);
 const usedWidths = [...new Set(widths.filter((w) => w < width).concat(width))];
+// A photo URL from the suite is downloaded and resized at build like a local file; <Picture>
+// types the two kinds of src separately, so pick the branch here.
+const local = typeof image.src === 'string' ? null : image.src;
+const remote = typeof image.src === 'string' ? image.src : null;
+const common = {
+  width,
+  height,
+  widths: usedWidths,
+  sizes,
+  formats: ['avif', 'webp'] as ('avif' | 'webp')[],
+  fallbackFormat: 'jpg' as const,
+  fit: 'cover' as const,
+  alt: image.alt,
+  loading: eager ? ('eager' as const) : ('lazy' as const),
+  decoding: eager ? ('sync' as const) : ('async' as const),
+  fetchpriority: priority ? ('high' as const) : undefined,
+};
 ---
-<Picture
-  src={image.src}
-  width={width}
-  height={height}
-  widths={usedWidths}
-  sizes={sizes}
-  formats={['avif', 'webp']}
-  fallbackFormat="jpg"
-  fit="cover"
-  alt={image.alt}
-  loading={eager ? 'eager' : 'lazy'}
-  decoding={eager ? 'sync' : 'async'}
-  fetchpriority={priority ? 'high' : undefined}
-/>
+{local && <Picture src={local} {...common} />}
+{remote && <Picture src={remote} {...common} />}

@@ -1,8 +1,8 @@
 import type { ImageMetadata } from 'astro';
 
-/** An image ready for <Picture>: a file in src/assets/uploads, with its size. */
+/** An image ready for <Picture>: a file in src/assets/uploads, or a photo URL from the suite, with its size. */
 export interface ImageRef {
-  src: ImageMetadata;
+  src: ImageMetadata | string;
   width: number;
   height: number;
   alt: string;

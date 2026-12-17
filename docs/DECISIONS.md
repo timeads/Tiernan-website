@@ -12,6 +12,7 @@ The build plan was written around TuftBooking. These decisions replace the parts
 | `/booking/success` page on the site | Removed. After paying, Stripe returns to the suite's `/booking/paid`, which confirms and opens the manage-booking page | That page confirms the payment straight away; skipping it would lean on the webhook alone |
 | Waitlist as optional Phase 6 | **Live now**: sold-out classes show a waitlist form | The suite already has it |
 | Newsletter via a new `subscribers` table | A hosted newsletter provider's form (`PUBLIC_NEWSLETTER_ACTION`) | The suite has no newsletter. Provider still to be chosen |
+| Pages CMS for content (earlier decision above) | **Website tool in the suite** (`CONTENT_SOURCE=suite`), with Preview and Publish; Pages CMS until the switch | Tim wants no third-party editor and no friction for Tiernan: one login, a preview of her real site, history with restore. See DATA_CONTRACT.md §3 |
 | Low-seats color `#9E2A4A`, marigold focus ring everywhere | `#86213F`; focus ring indigo on light sections | WCAG AA contrast |
 
 Still to do in the suite (separate session, needs push access there): DATA_CONTRACT.md §2.1–2.3,

@@ -1,0 +1,27 @@
+# Keeps the `preview` branch equal to `main`, so preview builds (DATA_CONTRACT.md §3.3) run
+# today's code with the draft content. The suite's Preview button calls a Cloudflare deploy
+# hook on this branch. The branch belongs to this workflow: never commit to it.
+name: Keep preview branch in step
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview-branch
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Point preview at main
+        run: git push --force origin HEAD:refs/heads/preview

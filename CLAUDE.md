@@ -4,7 +4,7 @@ Astro static site for ceramic artist Tiernan Alexander: portfolio + class bookin
 - **Content** (pieces, site text, class extras): JSON in `src/content/` + photos in
   `src/assets/uploads/`, edited by Tiernan in Pages CMS (`.pages.yml`). Each save is a commit.
 - **Classes, seats, checkout, waitlist**: Maker Business Suite (`timeads/Maker-business-suite`),
-  workspace `tiernan`, through its public `/api/book/*` endpoints.
+  workspace `tiernan-alexander`, through its public `/api/book/*` endpoints.
 
 ## Rules
 - Match design-reference/index.html. Specs: docs/BUILD_PLAN.md §10 (but see docs/DECISIONS.md

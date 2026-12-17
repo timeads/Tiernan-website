@@ -21,8 +21,9 @@ Astro static site for ceramic artist Tiernan Alexander: portfolio + class bookin
   (Website tool): DATA_CONTRACT.md §3 and docs/SITE_CONTENT_BRIEF.md.
   Change the contract there first, then here and in the suite.
 - `src/lib/content.ts` reads and validates the content: the CMS files, or with
-  `CONTENT_SOURCE=suite` the suite's Website tool (draft on preview builds, via `SITE_PREVIEW_TOKEN`); `src/lib/classes.ts` is the only
-  place that calls the suite at build time. Both throw on bad data.
+  `CONTENT_SOURCE=suite` the suite's Website tool (the draft on preview builds, via
+  `SITE_PREVIEW_TOKEN`). `src/lib/classes.ts` reads the classes. They are the only places that
+  call the suite at build time, and both throw on bad data.
 - Fields in `.pages.yml` and the zod schemas in `content.ts` must stay in step.
 - CMS text is plain text. Render it with `{}` / `paragraphs()`, never `set:html`.
 - `USE_SAMPLE_CLASSES=true` uses `src/lib/sample-classes.ts`: noindex, booking off, refused on

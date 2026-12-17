@@ -189,8 +189,9 @@ strings are sent as `null`. Order of `pieces` is the order on the site.
 
 ### 3.2 Drafts: `GET /api/site/content?workspace=…&draft=<token>`
 
-Same shape with `"draft": true` and the workspace's **unpublished** content (falls back to the
-published version where nothing has changed). `Cache-Control: no-store`. A wrong or missing
+Same shape with `"draft": true`, `"draft_revision": <int>` (goes up on every saved draft
+change) and the workspace's **unpublished** content (falls back to the published version where
+nothing has changed; `version` is the last published one, or 0). `Cache-Control: no-store`. A wrong or missing
 token is treated as no token (published content). The token is per workspace, random, shown and
 rotatable in the suite's Website settings. On Cloudflare it is the **Preview** environment's
 `SITE_PREVIEW_TOKEN` (encrypted variable; never in this repo, never `PUBLIC_`).
@@ -204,8 +205,9 @@ The workspace saves two **build hooks** (deploy-hook URLs; secret, server-side o
   content, real classes, noindex, booking forms off, a "Preview, not published" bar).
 
 Every build writes `/site-version.json`: `{ "content_version": 7, "draft": false,
-"built_at": "…" }` (draft builds: `"content_version": "draft-<draft revision>"`). The suite
-polls it on the **live address** / **preview address** to show "Live" / "Preview ready".
+"built_at": "…" }` (draft builds: `"content_version": "draft-<draft_revision>"`). The suite polls it on the
+**live address** / **preview address** to show "Live" / "Preview ready": a preview is ready
+once its draft revision is at least the one saved when Preview was clicked.
 
 ### 3.4 Moving content over
 

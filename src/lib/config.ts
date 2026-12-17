@@ -67,10 +67,14 @@ export const previewMode = useSampleClasses || draftContent;
 /** Live seats, checkout and waitlist need the suite; on a preview they stay off. */
 export const liveEnabled = !previewMode && Boolean(bookingUrl);
 
-/** The suite's content address, with the draft token on preview builds. Build time only. */
+/**
+ * The suite's content address, with the draft token on preview builds. Build time only.
+ * The published answer may be cached for a minute (§3.1); `t` keeps a build started right
+ * after Publish from getting the version before it.
+ */
 export function contentEndpoint(): string {
   const url = `${bookingUrl}/api/site/content?workspace=${encodeURIComponent(bookingWorkspace)}`;
-  return draftContent ? `${url}&draft=${encodeURIComponent(previewToken)}` : url;
+  return draftContent ? `${url}&draft=${encodeURIComponent(previewToken)}` : `${url}&t=${Date.now()}`;
 }
 
 export const endpoints = {

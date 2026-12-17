@@ -151,7 +151,9 @@ unreachable suite fails the build, as for classes.
 
 ### 3.1 `GET /api/site/content?workspace=tiernan-alexander`
 
-Public, cacheable (`s-maxage=60`). The **published** version only.
+Public, cacheable (`s-maxage=60`). The **published** version only. The site adds `&t=<build
+time>` so a build started right after Publish skips the cache; the suite ignores unknown
+parameters.
 
 ```jsonc
 {

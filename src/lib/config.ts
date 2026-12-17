@@ -36,8 +36,42 @@ if (bookingUrl && !/^https?:\/\/[^/]+$/.test(bookingUrl)) {
 
 export const useSampleClasses = sampleFlag;
 
-/** Live seats, checkout and waitlist need the suite; with sample classes they stay off. */
-export const liveEnabled = !useSampleClasses && Boolean(bookingUrl);
+/**
+ * Where pieces, site text and class extras come from (DATA_CONTRACT.md):
+ * `files`, the CMS files in this repo (§1), or `suite`, the suite's Website tool (§3).
+ */
+const source = (env.CONTENT_SOURCE ?? process.env.CONTENT_SOURCE ?? 'files').trim() || 'files';
+if (source !== 'files' && source !== 'suite') {
+  throw new Error(`CONTENT_SOURCE must be "files" or "suite", got "${source}".`);
+}
+export const contentSource: 'files' | 'suite' = source;
+if (contentSource === 'suite' && !bookingUrl) {
+  throw new Error('CONTENT_SOURCE=suite needs PUBLIC_BOOKING_URL (the Maker Business Suite address).');
+}
+
+/**
+ * Draft-read token for preview builds (§3.2). Set only in Cloudflare's Preview environment,
+ * never PUBLIC_, so it is never sent to the browser; refused on a production build.
+ */
+const previewToken = (process.env.SITE_PREVIEW_TOKEN ?? env.SITE_PREVIEW_TOKEN ?? '').trim();
+if (isProductionBuild && previewToken) {
+  throw new Error('SITE_PREVIEW_TOKEN is set on a production build. It belongs in the Preview environment only.');
+}
+
+/** A preview build of unpublished content from the suite. */
+export const draftContent = contentSource === 'suite' && previewToken !== '';
+
+/** Sample classes or draft content: noindex, booking forms off, a notice bar on every page. */
+export const previewMode = useSampleClasses || draftContent;
+
+/** Live seats, checkout and waitlist need the suite; on a preview they stay off. */
+export const liveEnabled = !previewMode && Boolean(bookingUrl);
+
+/** The suite's content address, with the draft token on preview builds. Build time only. */
+export function contentEndpoint(): string {
+  const url = `${bookingUrl}/api/site/content?workspace=${encodeURIComponent(bookingWorkspace)}`;
+  return draftContent ? `${url}&draft=${encodeURIComponent(previewToken)}` : url;
+}
 
 export const endpoints = {
   classes: `${bookingUrl}/api/book/classes?workspace=${encodeURIComponent(bookingWorkspace)}`,

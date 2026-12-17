@@ -6,7 +6,9 @@ The site has two sources:
 2. **Maker Business Suite** (`timeads/Maker-business-suite`), workspace `tiernan-alexander`: class
    dates, prices, seats, checkout and waitlist.
 
-There are no keys in the site. It reads one public JSON endpoint and posts plain HTML forms.
+There are no keys in the site. It reads public JSON endpoints and posts plain HTML forms. The one
+exception is planned in §3.2: preview builds hold a draft-read token in Cloudflare's Preview
+environment, never in the repo.
 
 ---
 
@@ -137,6 +139,82 @@ counts and sold-out status are live and don't need a build.
 - **Optional suite addition:** call the workspace's deploy hook, debounced about 60s, when a
   session or service is added, moved, cancelled or edited. Then the site updates within a
   couple of minutes.
+
+---
+
+## 3. Site content from the suite: **site side built; suite side in progress** (replaces §1 when switched)
+
+Brief: `docs/SITE_CONTENT_BRIEF.md`. The site picks its source with `CONTENT_SOURCE`
+(`files`, the default, is §1; `suite` is this section). Switching is settings only: README,
+"Moving content to the suite's Website tool". With `suite`, a `found:false` answer or an
+unreachable suite fails the build, as for classes.
+
+### 3.1 `GET /api/site/content?workspace=tiernan-alexander`
+
+Public, cacheable (`s-maxage=60`). The **published** version only.
+
+```jsonc
+{
+  "found": true,
+  "version": 7,                       // increases by one on every publish
+  "published_at": "2027-01-10T15:02:11Z",
+  "draft": false,
+  "site": {
+    "display_name": "Tiernan Alexander",   // required, non-empty
+    "tagline": "…", "intro": "…",
+    "bio": "…",                        // plain text; blank line = new paragraph
+    "about_photo": Photo | null,
+    "instagram_url": "https://…" | null,
+    "contact_email": "…" | null,
+    "cancellation_policy": "…" | null,
+    "seo_title": "…" | null, "seo_description": "…" | null
+  },
+  "pieces": [                          // visible pieces only, in site order
+    { "id": "uuid", "title": "…", "photo": Photo, "alt": "…" | null,
+      "year": 2026 | null, "size": 14 | null, "size_label": "tall" | "across" | "wide",
+      "materials": "…" | null, "hero": false }
+  ],
+  "class_extras": [
+    { "service": "<suite service slug>", "photo": Photo | null,
+      "summary": "…" | null, "whats_included": "…" | null, "what_to_bring": "…" | null }
+  ]
+}
+// Photo = { "url": "https://…", "width": 2400, "height": 3200 }
+//   public, permanent, never changed in place (a new upload is a new URL); JPEG/PNG/WebP;
+//   long edge at most 2400px. The site makes its own AVIF/WebP sizes at build.
+```
+
+`{ "found": false }` when the workspace doesn't exist, its website tool is off, or it has
+never published. Text fields are plain text (the site never renders them as HTML); empty
+strings are sent as `null`. Order of `pieces` is the order on the site.
+
+### 3.2 Drafts: `GET /api/site/content?workspace=…&draft=<token>`
+
+Same shape with `"draft": true`, `"draft_revision": <int>` (goes up on every saved draft
+change) and the workspace's **unpublished** content (falls back to the published version where
+nothing has changed; `version` is the last published one, or 0). `Cache-Control: no-store`. A wrong or missing
+token is treated as no token (published content). The token is per workspace, random, shown and
+rotatable in the suite's Website settings. On Cloudflare it is the **Preview** environment's
+`SITE_PREVIEW_TOKEN` (encrypted variable; never in this repo, never `PUBLIC_`).
+
+### 3.3 Preview and Publish buttons in the suite
+
+The workspace saves two **build hooks** (deploy-hook URLs; secret, server-side only):
+- **Publish hook**: production branch (`main`). Publish = snapshot the draft as version n+1,
+  then POST the hook.
+- **Preview hook**: the site's `preview` branch, built with the Preview environment (draft
+  content, real classes, noindex, booking forms off, a "Preview, not published" bar).
+
+Every build writes `/site-version.json`: `{ "content_version": 7, "draft": false,
+"built_at": "…" }` (draft builds: `"content_version": "draft-<draft_revision>"`). The suite polls it on the
+**live address** / **preview address** to show "Live" / "Preview ready": a preview is ready
+once its draft revision is at least the one saved when Preview was clicked.
+
+### 3.4 Moving content over
+
+Every build also writes `/content-export.json`: today's content in the §3.1 shape, with each
+photo as its full-size URL on the live site. The suite's Website tool offers "Import from my
+site" once, which copies text and photos from it into the draft.
 
 ---
 

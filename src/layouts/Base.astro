@@ -96,5 +96,11 @@ const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : null;
       <slot />
     </main>
     <Footer name={settings.displayName} note={settings.footerNote} instagramUrl={settings.instagramUrl} email={settings.contactEmail} />
+    {livePreview && (
+      <script>
+        import { initLivePreview } from '../scripts/live-preview';
+        initLivePreview();
+      </script>
+    )}
   </body>
 </html>

@@ -6,6 +6,8 @@
     "dev": "astro dev",
     "build": "astro check && astro build",
     "preview": "astro preview",
+    "build:preview": "LIVE_PREVIEW=true astro check && LIVE_PREVIEW=true astro build",
+    "start:preview": "HOST=${HOST:-0.0.0.0} node ./dist/server/entry.mjs",
     "astro": "astro"
   },
   "dependencies": {

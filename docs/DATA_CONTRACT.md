@@ -301,7 +301,8 @@ Layout rules the site applies (the suite's preview shows them as the site does):
 
 Home page: every home section with a `nav_label`, in page order, linking to `/#<anchor>`.
 Then every other page with `in_nav`, linking to `/<slug>`. A schema-1 site shows Work, Classes,
-About, Newsletter as today.
+About, Newsletter as today; once it moves to schema 2 the header follows page order (Classes,
+Work, About, Newsletter for the §4.4 page), which is accepted.
 
 ### 4.3 `labels`: site-wide words
 

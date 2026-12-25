@@ -1,5 +1,6 @@
 import { getImage } from 'astro:assets';
-import type { ImageRef, SiteSettings, UpcomingClass } from './types';
+import type { Content } from './content';
+import type { ImageRef, Page, SiteSettings, UpcomingClass } from './types';
 
 /** 1200×630 share image cropped from a photo at build time. Returns an absolute URL. */
 export async function ogImageUrl(image: ImageRef | null | undefined, site: URL | undefined): Promise<string | undefined> {
@@ -8,7 +9,39 @@ export async function ogImageUrl(image: ImageRef | null | undefined, site: URL |
   return new URL(img.src, site).href;
 }
 
-export function personLd(settings: SiteSettings, site: URL, imageUrl?: string) {
+const excerpt = (text: string, max = 160) => {
+  const t = text.replace(/\s+/g, ' ').trim();
+  return t.length <= max ? t : `${t.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
+};
+
+/**
+ * Title, description and share photo of a page: its own seo_title / seo_description, else
+ * the site's (home) or "<title> · <name>" and its first words (other pages).
+ */
+export function pageMeta(page: Page, content: Content): { title: string; description: string; image: ImageRef | null } {
+  const { settings } = content;
+  const home = page.slug === '';
+  const hero = page.sections[0]?.type === 'hero' ? page.sections[0] : null;
+  let firstWords: string | null = null;
+  for (const s of page.sections) {
+    if (s.type === 'hero' || s.type === 'text' || s.type === 'text_photo' || s.type === 'about' || s.type === 'button') firstWords = s.body;
+    else if (s.type === 'quote') firstWords = s.text;
+    if (firstWords) break;
+  }
+  const image =
+    page.sections
+      .map((s) => (s.type === 'hero' || s.type === 'text_photo' || s.type === 'about' ? s.image : s.type === 'gallery' ? s.photos[0].image : null))
+      .find(Boolean) ?? null;
+  return {
+    title: page.seoTitle ?? (home ? settings.seoTitle || settings.displayName : `${page.title} · ${settings.displayName}`),
+    description:
+      page.seoDescription ??
+      (home ? settings.seoDescription || hero?.body || '' : (firstWords && excerpt(firstWords)) || settings.seoDescription || ''),
+    image: home ? (hero?.image ?? content.heroItem?.image ?? null) : (image ?? content.heroItem?.image ?? null),
+  };
+}
+
+export function personLd(settings: SiteSettings, site: URL, imageUrl?: string, description?: string | null) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Person',
@@ -17,7 +50,7 @@ export function personLd(settings: SiteSettings, site: URL, imageUrl?: string) {
     jobTitle: 'Ceramic artist',
     ...(settings.instagramUrl ? { sameAs: [settings.instagramUrl] } : {}),
     ...(imageUrl ? { image: imageUrl } : {}),
-    ...(settings.intro ? { description: settings.intro } : {}),
+    ...(description ? { description } : {}),
   };
 }
 

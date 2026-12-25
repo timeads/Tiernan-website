@@ -1,14 +1,17 @@
 ---
 interface Props {
   name: string;
+  /** One short line (schema 2 `site.footer_note`). */
+  note: string | null;
   instagramUrl: string | null;
   email: string | null;
 }
-const { name, instagramUrl, email } = Astro.props;
+const { name, note, instagramUrl, email } = Astro.props;
 const year = new Date().getFullYear();
 ---
 <footer class="foot lbl on-dark">
   <span>© {year} {name}</span>
+  {note && <span class="foot-note">{note}</span>}
   {(instagramUrl || email) && (
     <ul>
       {instagramUrl && <li><a href={instagramUrl} rel="me noopener">Instagram</a></li>}

@@ -3,7 +3,7 @@
  * straight to Maker Business Suite (they work without JS); this only checks
  * the fields, shows "Opening checkout…" and reads the suite's answer from the URL.
  */
-import { getAvailability, live, seatsText, type Availability } from './api';
+import { getAvailability, labels, live, seatsText, type Availability } from './api';
 
 const MAX = 4;
 
@@ -56,7 +56,7 @@ export function initCheckout() {
   const apply = (a: Availability) => {
     latest = a;
     card.dataset.status = a.status;
-    priceEl.textContent = a.status === 'sold_out' ? 'Sold out' : priceText;
+    priceEl.textContent = a.status === 'sold_out' ? labels.soldOut : priceText;
     seatsEl.textContent = seatsText(a);
     seatsEl.classList.toggle('low', a.status === 'low');
     const bookable = a.status === 'open' || a.status === 'low';

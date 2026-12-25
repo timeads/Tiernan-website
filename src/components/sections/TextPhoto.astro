@@ -1,0 +1,25 @@
+---
+import Photo from '../Photo.astro';
+import type { SectionOf } from '../../lib/types';
+import { paragraphs } from '../../lib/format';
+import { sectionAttrs, themeClasses } from '../../lib/render';
+
+interface Props {
+  section: SectionOf<'text_photo'>;
+  /** The button's href, resolved (see buttonHref in lib/pages.ts). */
+  buttonHref: string | null;
+}
+const { section: s, buttonHref } = Astro.props;
+// Portrait photos are framed 4:5, landscape ones 4:3.
+const landscape = s.image.width >= s.image.height;
+---
+<section class:list={['block', 'text-photo', `photo-${s.photoSide}`, ...themeClasses(s.theme)]} {...sectionAttrs(s)}>
+  <div class="tp-text">
+    {s.heading && <h2>{s.heading}</h2>}
+    <div class="copy">{paragraphs(s.body).map((p) => <p>{p}</p>)}</div>
+    {s.button && buttonHref && <a class="btn" href={buttonHref}>{s.button.label}</a>}
+  </div>
+  <div class:list={['tp-media', landscape ? 'landscape' : 'portrait']}>
+    <Photo image={s.image} width={1200} aspect={landscape ? 4 / 3 : 4 / 5} widths={[600, 900, 1200]} sizes="(max-width: 760px) calc(100vw - 40px), calc(50vw - 88px)" />
+  </div>
+</section>

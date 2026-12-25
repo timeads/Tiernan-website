@@ -3,9 +3,13 @@
  * <Picture> for an ImageRef: AVIF + WebP at the given widths. With `aspect`
  * (width / height) the files are cropped to it at build time; without it they
  * keep the photo's own shape and CSS object-fit does the framing.
+ *
+ * On the live preview server (LIVE_PREVIEW, DATA_CONTRACT.md §4.5) photos are shown straight
+ * from their URLs, without resizing: a plain <img>, framed by the same CSS.
  */
 import { Picture } from 'astro:assets';
 import type { ImageRef } from '../lib/types';
+import { livePreview } from '../lib/config';
 
 interface Props {
   image: ImageRef;
@@ -41,5 +45,19 @@ const common = {
   fetchpriority: priority ? ('high' as const) : undefined,
 };
 ---
-{local && <Picture src={local} {...common} />}
-{remote && <Picture src={remote} {...common} />}
+{livePreview ? (
+  <img
+    src={typeof image.src === 'string' ? image.src : image.src.src}
+    width={width}
+    height={height}
+    alt={image.alt}
+    loading={common.loading}
+    decoding={common.decoding}
+    fetchpriority={common.fetchpriority}
+  />
+) : (
+  <>
+    {local && <Picture src={local} {...common} />}
+    {remote && <Picture src={remote} {...common} />}
+  </>
+)}

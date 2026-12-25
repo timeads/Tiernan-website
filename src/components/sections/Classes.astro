@@ -1,0 +1,35 @@
+---
+import ClassRow from '../ClassRow.astro';
+import type { Labels, SectionOf, UpcomingClass } from '../../lib/types';
+import { paragraphs } from '../../lib/format';
+import { SECTION_DEFAULTS } from '../../lib/pages';
+import { sectionAttrs, themeClasses } from '../../lib/render';
+
+interface Props {
+  section: SectionOf<'classes'>;
+  classes: UpcomingClass[];
+  labels: Labels;
+  /** Where the newsletter section is, for the default empty text (null = no newsletter). */
+  newsletterHref: string | null;
+}
+const { section: s, classes, labels, newsletterHref } = Astro.props;
+const onEventbrite = classes.some((c) => c.eventbriteUrl);
+const headingId = `${s.anchor ?? 'classes'}-h`;
+---
+<section class:list={['classes', ...themeClasses(s.theme)]} {...sectionAttrs(s)} aria-labelledby={headingId}>
+  <div class="head">
+    <h2 id={headingId}>{s.heading ?? SECTION_DEFAULTS.classesHeading}</h2>
+    {onEventbrite && <span class="lbl">{labels.eventbriteNote}</span>}
+  </div>
+  {classes.length > 0 ? (
+    <ul class="class-list">
+      {classes.map((c) => <ClassRow c={c} labels={labels} />)}
+    </ul>
+  ) : s.emptyText ? (
+    <div class="empty">{paragraphs(s.emptyText).map((p) => <p>{p}</p>)}</div>
+  ) : newsletterHref ? (
+    <p class="empty">No classes on the calendar right now. <a href={newsletterHref}>Sign up below</a> to hear when the next one opens.</p>
+  ) : (
+    <p class="empty">No classes on the calendar right now.</p>
+  )}
+</section>

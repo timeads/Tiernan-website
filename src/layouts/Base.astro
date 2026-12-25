@@ -3,8 +3,9 @@ import '../styles/global.css';
 import archivoUrl from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
-import { siteSettings as settings } from '../lib/content';
-import { draftContent, endpoints, liveEnabled, previewMode } from '../lib/config';
+import { getContent } from '../lib/content';
+import { navItems } from '../lib/pages';
+import { draftContent, endpoints, frameAncestors, liveEnabled, livePreview, previewMode } from '../lib/config';
 
 interface Props {
   title?: string;
@@ -14,9 +15,16 @@ interface Props {
   ogType?: 'website' | 'article';
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   noindex?: boolean;
-  /** Which header nav item is pink: 'work' on the home page, 'classes' on class pages. */
-  active?: 'work' | 'classes' | 'about' | 'news' | null;
+  /** Which header nav item is pink (a NavItem key): the work section on home, classes on class pages. */
+  active?: string | null;
+  /** The page's slug ("" = home), for the live preview's click-to-edit messages. */
+  pageSlug?: string | null;
 }
+
+const content = await getContent(Astro.locals);
+const { settings, labels } = content;
+const onHome = /^\/(index(\.html)?)?$/.test(Astro.url.pathname);
+const nav = navItems(content.pages, content.schema, onHome);
 
 const {
   title = settings.seoTitle || settings.displayName,
@@ -26,6 +34,7 @@ const {
   jsonLd,
   noindex = previewMode,
   active = null,
+  pageSlug = null,
 } = Astro.props;
 
 // Build output is /page.html (served as /page by Cloudflare): canonical drops the extension.
@@ -65,7 +74,15 @@ const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : null;
 
     {ld && <script type="application/ld+json" set:html={ld} />}
   </head>
-  <body data-classes-url={liveEnabled ? endpoints.classes : ''}>
+  <body
+    data-classes-url={liveEnabled ? endpoints.classes : ''}
+    data-label-sold-out={labels.soldOut}
+    data-label-book={labels.bookButton}
+    data-label-waitlist={labels.waitlistButton}
+    data-live-preview={livePreview ? '' : undefined}
+    data-preview-origins={livePreview ? frameAncestors.join(' ') : undefined}
+    data-page-slug={livePreview && pageSlug !== null ? pageSlug : undefined}
+  >
     <a class="skip" href="#main">Skip to content</a>
     {previewMode && (
       <p class="preview-bar" role="note">
@@ -74,10 +91,10 @@ const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : null;
           : 'Sample classes for testing. Booking is switched off.'}
       </p>
     )}
-    <Header tagline={settings.tagline} active={active} />
+    <Header tagline={settings.tagline} items={nav} active={active} onHome={onHome} />
     <main id="main">
       <slot />
     </main>
-    <Footer name={settings.displayName} instagramUrl={settings.instagramUrl} email={settings.contactEmail} />
+    <Footer name={settings.displayName} note={settings.footerNote} instagramUrl={settings.instagramUrl} email={settings.contactEmail} />
   </body>
 </html>

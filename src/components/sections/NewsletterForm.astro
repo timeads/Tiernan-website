@@ -1,0 +1,27 @@
+---
+import { newsletterAction } from '../../lib/config';
+
+interface Props {
+  buttonLabel: string;
+  contactEmail: string | null;
+}
+const { buttonLabel, contactEmail } = Astro.props;
+// Field name the provider expects: Buttondown "email", Kit "email_address", Mailchimp "EMAIL".
+const emailField = import.meta.env.PUBLIC_NEWSLETTER_FIELD || 'email';
+---
+{newsletterAction ? (
+  <form class="signup" data-newsletter method="post" action={newsletterAction} novalidate>
+    <label class="sr-only" for="nl-email">Email address</label>
+    <input id="nl-email" type="email" name={emailField} required autocomplete="email" placeholder="you@example.com" />
+    <button class="btn" type="submit">{buttonLabel}</button>
+  </form>
+) : contactEmail ? (
+  <p><a href={`mailto:${contactEmail}?subject=${encodeURIComponent('Add me to your class list')}`}>Email me</a> and I’ll add you to the list.</p>
+) : (
+  <p>Sign-up opens soon.</p>
+)}
+<p class="form-msg" data-newsletter-msg role="status" aria-live="polite"></p>
+<script>
+  import { initNewsletter } from '../../scripts/newsletter';
+  initNewsletter();
+</script>

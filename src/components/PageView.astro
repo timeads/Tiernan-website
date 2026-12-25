@@ -1,0 +1,39 @@
+---
+/** A content page (home or /<slug>): its sections inside the site layout. */
+import Base from '../layouts/Base.astro';
+import Sections from './Sections.astro';
+import type { Content } from '../lib/content';
+import type { Page } from '../lib/types';
+import { getUpcomingClasses } from '../lib/classes';
+import { ogImageUrl, pageMeta, personLd } from '../lib/seo';
+
+interface Props {
+  page: Page;
+  content: Content;
+}
+const { page, content } = Astro.props;
+const home = page.slug === '';
+const hasClasses = page.sections.some((s) => s.type === 'classes');
+const classes = hasClasses ? await getUpcomingClasses(Astro.locals) : [];
+const meta = pageMeta(page, content);
+const og = await ogImageUrl(meta.image, Astro.site);
+const hero = page.sections[0]?.type === 'hero' ? page.sections[0] : null;
+// The pink header item: the work section on home (as in the mockup), else this page.
+const active = home ? (page.sections.find((s) => s.type === 'work' && s.navLabel)?.anchor ?? null) : `page:${page.slug}`;
+---
+<Base
+  title={meta.title}
+  description={meta.description}
+  ogImage={og}
+  jsonLd={home ? personLd(content.settings, Astro.site!, og, hero?.body ?? content.settings.intro) : undefined}
+  active={active}
+  pageSlug={page.slug}
+>
+  <Sections page={page} content={content} classes={classes} />
+</Base>
+{hasClasses && (
+  <script>
+    import { initLiveRows } from '../scripts/live-rows';
+    initLiveRows();
+  </script>
+)}

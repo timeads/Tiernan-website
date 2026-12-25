@@ -16,6 +16,8 @@ export default defineConfig({
   // Photos from the suite's Website tool (DATA_CONTRACT.md §3) are https URLs on its storage
   // host; Astro downloads and resizes them at build time. Only the suite supplies photo URLs.
   image: { remotePatterns: [{ protocol: 'https' }] },
+  // Set to true by the live preview server build (next commit).
+  vite: { define: { __LIVE_PREVIEW__: 'false' } },
   integrations: [
     sitemap(),
   ],

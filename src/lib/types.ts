@@ -19,12 +19,17 @@ export interface SiteSettings {
   cancellationPolicy: string | null;
   seoTitle: string | null;
   seoDescription: string | null;
+  /** One short line in the footer (schema 2). */
+  footerNote: string | null;
 }
 
 export type SizeLabel = 'tall' | 'across' | 'wide';
 
 export interface PortfolioItem {
+  /** Slug made from the title, unique on the site. */
   id: string;
+  /** The suite's id for the piece (schema 2 sections refer to it); null for the CMS files. */
+  pieceId: string | null;
   title: string;
   year: number | null;
   sizeValue: number | null;
@@ -58,4 +63,100 @@ export interface UpcomingClass {
   status: ClassStatus;
   image: ImageRef | null;
   eventbriteUrl: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Pages and sections (DATA_CONTRACT.md §4), after validation
+// ---------------------------------------------------------------------------
+
+export type Theme = 'indigo' | 'marigold' | 'bone';
+
+export interface ButtonLink {
+  label: string;
+  /** As sent: https://…, mailto:…, /, /<slug>, #<anchor>, /<slug>#<anchor>, /#<anchor> or /classes. */
+  link: string;
+}
+
+interface SectionBase {
+  id: string;
+  theme: Theme;
+  /** The section's id attribute: its anchor, the type's default, or null. Unique on the page. */
+  anchor: string | null;
+  /** Header words (home page only). */
+  navLabel: string | null;
+}
+
+export interface Caption {
+  title: string;
+  /** Right-hand part of the caption (a piece's year). */
+  meta: string | null;
+}
+
+export type Section = SectionBase &
+  (
+    | {
+        type: 'hero';
+        heading: string | null;
+        body: string | null;
+        /** `auto` = today's schema-1 button: "See upcoming classes" (or "Classes") to the classes section. */
+        button: ButtonLink | 'auto' | null;
+        image: ImageRef | null;
+        caption: Caption | null;
+        /** The piece shown, so an automatic work grid on the same page can leave it out. */
+        pieceId: string | null;
+      }
+    | { type: 'classes'; heading: string | null; emptyText: string | null }
+    | { type: 'work'; heading: string | null; items: PortfolioItem[] | null; showCount: boolean }
+    | { type: 'about'; heading: string | null; body: string | null; image: ImageRef | null }
+    | { type: 'newsletter'; heading: string | null; body: string | null; buttonLabel: string | null }
+    | { type: 'text'; heading: string | null; body: string }
+    | {
+        type: 'text_photo';
+        heading: string | null;
+        body: string;
+        image: ImageRef;
+        photoSide: 'left' | 'right';
+        button: ButtonLink | null;
+      }
+    | { type: 'gallery'; heading: string | null; photos: { image: ImageRef; caption: string | null }[] }
+    | { type: 'quote'; text: string; attribution: string | null }
+    | { type: 'faq'; heading: string | null; items: { question: string; answer: string }[] }
+    | { type: 'button'; heading: string | null; body: string | null; button: ButtonLink }
+  );
+
+export type SectionType = Section['type'];
+export type SectionOf<T extends SectionType> = Extract<Section, { type: T }>;
+
+export interface Page {
+  id: string;
+  /** "" = home. */
+  slug: string;
+  title: string;
+  inNav: boolean;
+  navLabel: string | null;
+  seoTitle: string | null;
+  seoDescription: string | null;
+  sections: Section[];
+}
+
+/** Site-wide words (§4.3), defaults filled in. */
+export interface Labels {
+  classEyebrow: string;
+  classAboutHeading: string;
+  classIncludedHeading: string;
+  classBringHeading: string;
+  classPolicyHeading: string;
+  bookButton: string;
+  waitlistButton: string;
+  waitlistNote: string;
+  soldOut: string;
+  eventbriteNote: string;
+  notFoundText: string;
+}
+
+export interface NavItem {
+  /** Section anchor on home, or `page:<slug>`. */
+  key: string;
+  label: string;
+  href: string;
 }

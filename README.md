@@ -1,7 +1,8 @@
 # Tiernan Alexander — website
 
 Portfolio and class booking site for ceramic artist Tiernan Alexander. Astro, static output,
-hosted on Cloudflare Pages.
+hosted on Cloudflare Pages; the same code also runs as a live preview server on Railway
+(below).
 
 - **Pieces and site text:** edited by Tiernan in [Pages CMS](https://app.pagescms.org) (`.pages.yml`).
   Each save is a commit, and Cloudflare rebuilds the site from it.
@@ -79,6 +80,58 @@ switch is settings only, once the suite's Website tool is released:
 Every build writes `/site-version.json` (which content it shows) and `/content-export.json`.
 Preview builds (any non-main branch with the Preview environment) show the draft, a "Preview:
 not published yet" bar, noindex and no booking.
+
+## Live preview server (Railway)
+
+The suite's Website tool shows Tiernan's real site beside the editor, updating on every saved
+change, without a build (docs/DATA_CONTRACT.md §4.5). That is this repo built with
+`LIVE_PREVIEW=true`: a Node server (`@astrojs/node`, standalone) that renders every page on
+request from the Website tool's **draft**. Publishing is unchanged (a static build on
+Cloudflare Pages); Cloudflare builds never set `LIVE_PREVIEW`, and a production build with it
+fails.
+
+```bash
+npm run build:preview       # LIVE_PREVIEW=true astro check + build into dist/server, dist/client
+npm run start:preview       # node dist/server/entry.mjs on $HOST (default 0.0.0.0) and $PORT
+```
+
+What it does differently from the static site:
+- Content and classes are read from the suite on every request (nothing is cached), so a
+  saved change shows on the next reload. `/site-version.json` reports the draft it just read
+  (`"content_version": "draft-<revision>"`).
+- Every response has `X-Robots-Tag: noindex`, `Cache-Control: no-store` and
+  `Content-Security-Policy: frame-ancestors <FRAME_ANCESTORS>`; robots.txt disallows all; the
+  "Preview: not published yet" bar shows and booking forms are off.
+- Photos come straight from their suite URLs (no resizing).
+- Sections carry `data-section-id`, and a small script talks to the editor around the frame:
+  `site-preview:reload` reloads in place (keeping the scroll position), a click in a section
+  posts `site-preview:select` to the editor, `site-preview:show` scrolls to a section. Only
+  `FRAME_ANCESTORS` origins are listened to or posted to.
+
+### Setting it up on Railway
+
+1. New service from this GitHub repo (branch `main`). `railway.json` sets the build
+   (`npm run build:preview`), the start command (`npm run start:preview`) and a health check on
+   `/robots.txt`. Node comes from `.nvmrc`.
+2. Variables (Service → Variables). They are needed at build time too, except the token:
+   | Variable | Value |
+   |---|---|
+   | `CONTENT_SOURCE` | `suite` |
+   | `PUBLIC_BOOKING_URL` | the suite's origin, e.g. `https://app.example.com` |
+   | `PUBLIC_BOOKING_WORKSPACE` | `tiernan-alexander` |
+   | `SITE_PREVIEW_TOKEN` | the draft token from the Website tool's settings (read when the server runs; never built in) |
+   | `FRAME_ANCESTORS` | the suite's origin (space-separate several); without it only the server itself may frame the pages |
+   | `PUBLIC_SITE_URL` | optional: `https://tiernanalexander.com`, for canonical links |
+   | `PUBLIC_NEWSLETTER_ACTION`, `PUBLIC_NEWSLETTER_FIELD` | optional, as on Cloudflare |
+
+   `LIVE_PREVIEW` is set by the npm scripts; `PORT` is set by Railway, and `HOST` defaults to
+   `0.0.0.0`.
+3. Settings → Networking → Generate Domain (or add a custom one, e.g. `preview.tiernanalexander.com`).
+4. In the Website tool's settings, set the **preview address** to that domain.
+
+Without `CONTENT_SOURCE=suite` the build fails; without `SITE_PREVIEW_TOKEN` every request
+(the health check included) answers 500, with the reason in the deploy logs. Changing a `PUBLIC_*`
+variable needs a redeploy (they are built in); the token and `FRAME_ANCESTORS` need a restart.
 
 ## Giving Tiernan the editor
 

@@ -23,7 +23,15 @@ Astro static site for ceramic artist Tiernan Alexander: portfolio + class bookin
 - `src/lib/content.ts` reads and validates the content: the CMS files, or with
   `CONTENT_SOURCE=suite` the suite's Website tool (the draft on preview builds, via
   `SITE_PREVIEW_TOKEN`). `src/lib/classes.ts` reads the classes. They are the only places that
-  call the suite at build time, and both throw on bad data.
+  call the suite, and both throw on bad data. Pages call `getContent(Astro.locals)` /
+  `getUpcomingClasses(Astro.locals)`: once per static build, once per request on the live
+  preview server. Never read content at module level.
+- Content schema 2 (DATA_CONTRACT.md §4): pages and sections. `src/lib/pages.ts` holds the
+  §4.1 rules (zod), section defaults, the §4.4 home page for schema 1 and the files, and the
+  header nav. Schema 1 must keep rendering exactly as before.
+- `LIVE_PREVIEW=true` (Railway only, README): Node server, draft per request, noindex,
+  booking off, photos unresized, `data-section-id` + `src/scripts/live-preview.ts`. Static
+  builds must stay unchanged by it.
 - Fields in `.pages.yml` and the zod schemas in `content.ts` must stay in step.
 - CMS text is plain text. Render it with `{}` / `paragraphs()`, never `set:html`.
 - `USE_SAMPLE_CLASSES=true` uses `src/lib/sample-classes.ts`: noindex, booking off, refused on
@@ -31,12 +39,17 @@ Astro static site for ceramic artist Tiernan Alexander: portfolio + class bookin
 
 ## Layout of the code
 - `src/lib/config.ts` env + build guards · `format.ts` ET dates/prices · `seo.ts` OG image + JSON-LD
-- `src/components/` one component per page section · `Photo.astro` wraps `<Picture>` (AVIF/WebP)
-- `src/scripts/` client JS: `api.ts` (live seats), `live-rows.ts` (home rows),
-  `checkout.ts` (class page forms), `newsletter.ts`
-- `src/styles/global.css` tokens and all section styles
+- `src/components/sections/` one component per section type · `Sections.astro` lays a page's
+  sections out (§4.1 rules) · `PageView.astro` a content page · `Photo.astro` wraps `<Picture>`
+  (AVIF/WebP; plain `<img>` on the live preview)
+- `src/pages/[slug].astro` pages other than home · `src/middleware.ts` live-preview headers
+- `src/scripts/` client JS: `api.ts` (live seats), `live-rows.ts` (class rows),
+  `checkout.ts` (class page forms), `newsletter.ts`, `live-preview.ts` (editor messages)
+- `src/styles/global.css` tokens, all section styles and the three section themes
 
 ## Commands
 - npm run dev → http://localhost:4321
 - npm run build && npm run preview
 - Without the booking app: `USE_SAMPLE_CLASSES=true npm run dev`
+- Live preview server: `npm run build:preview && npm run start:preview` (needs
+  `CONTENT_SOURCE=suite`, `PUBLIC_BOOKING_URL`, `SITE_PREVIEW_TOKEN`)

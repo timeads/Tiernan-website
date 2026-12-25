@@ -218,7 +218,7 @@ Every build also writes `/content-export.json`: today's content in the §3.1 sha
 photo as its full-size URL on the live site. The suite's Website tool offers "Import from my
 site" once, which copies text and photos from it into the draft.
 
-## 4. Pages, sections and live preview (content schema 2): **planned**
+## 4. Pages, sections and live preview (content schema 2): **site side built; suite side in progress**
 
 Brief for the suite side: docs/WEBSITE_V2_BRIEF.md. Schema 2 adds to §3, it removes nothing:
 a response without `pages` is schema 1 and the site lays the home page out as before (§4.4).

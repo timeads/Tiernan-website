@@ -1,12 +1,17 @@
 ---
 import Base from '../layouts/Base.astro';
+import { getContent } from '../lib/content';
+import { sectionHref } from '../lib/pages';
+
+const content = await getContent(Astro.locals);
+const classesHref = sectionHref(content.pages, 'classes', null);
 ---
 <Base title="Page not found" noindex>
   <section class="plain on-dark">
     <h1>Page not<span>found.</span></h1>
-    <p>That page doesn’t exist, or the class has already happened.</p>
+    <p>{content.labels.notFoundText}</p>
     <div class="actions">
-      <a class="btn" href="/#classes">Upcoming classes</a>
+      {classesHref && <a class="btn" href={classesHref}>Upcoming classes</a>}
       <a class="btn ghost" href="/">Home</a>
     </div>
   </section>

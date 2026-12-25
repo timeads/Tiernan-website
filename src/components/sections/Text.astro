@@ -1,0 +1,14 @@
+---
+import type { SectionOf } from '../../lib/types';
+import { paragraphs } from '../../lib/format';
+import { sectionAttrs, themeClasses } from '../../lib/render';
+
+interface Props {
+  section: SectionOf<'text'>;
+}
+const { section: s } = Astro.props;
+---
+<section class:list={['block', 'text-block', { 'no-head': !s.heading }, ...themeClasses(s.theme)]} {...sectionAttrs(s)}>
+  {s.heading && <h2>{s.heading}</h2>}
+  <div class="copy">{paragraphs(s.body).map((p) => <p>{p}</p>)}</div>
+</section>

@@ -1,0 +1,87 @@
+---
+/**
+ * A page's sections, in order, with the layout rules of DATA_CONTRACT.md §4.1:
+ *  - an about followed directly by a newsletter, both indigo, share one two-column block;
+ *  - a work section with no pieces chosen shows every piece but the one in this page's hero;
+ *  - a page whose first section isn't a hero opens with its title as the <h1>.
+ */
+import Hero from './sections/Hero.astro';
+import Classes from './sections/Classes.astro';
+import WorkGrid from './sections/WorkGrid.astro';
+import AboutNewsletter from './sections/AboutNewsletter.astro';
+import Text from './sections/Text.astro';
+import TextPhoto from './sections/TextPhoto.astro';
+import Gallery from './sections/Gallery.astro';
+import Quote from './sections/Quote.astro';
+import Faq from './sections/Faq.astro';
+import ButtonBlock from './sections/ButtonBlock.astro';
+import PageHeading from './sections/PageHeading.astro';
+import type { Content } from '../lib/content';
+import type { Page, Section, SectionOf, UpcomingClass } from '../lib/types';
+import { buttonHref, sectionHref } from '../lib/pages';
+
+interface Props {
+  page: Page;
+  content: Content;
+  /** Coming classes; only read when the page has a classes section. */
+  classes: UpcomingClass[];
+}
+const { page, content, classes } = Astro.props;
+const { pages, portfolio, labels, settings } = content;
+
+type Group = { kind: 'pair'; about: SectionOf<'about'>; news: SectionOf<'newsletter'> } | { kind: 'one'; section: Section };
+const groups: Group[] = [];
+for (let i = 0; i < page.sections.length; i++) {
+  const s = page.sections[i];
+  const next = page.sections[i + 1];
+  if (s.type === 'about' && next?.type === 'newsletter' && s.theme === 'indigo' && next.theme === 'indigo') {
+    groups.push({ kind: 'pair', about: s, news: next });
+    i++;
+  } else groups.push({ kind: 'one', section: s });
+}
+
+const first = page.sections[0];
+const heroPieceId = first?.type === 'hero' ? first.pieceId : null;
+const allButHero = portfolio.filter((p) => p.id !== heroPieceId);
+const autoWork = allButHero.length > 0 ? allButHero : portfolio;
+
+const classesHref = sectionHref(pages, 'classes', page.slug);
+const newsletterHref = sectionHref(pages, 'newsletter', page.slug);
+const href = (link: Parameters<typeof buttonHref>[0]) => buttonHref(link, pages, page.slug);
+
+function heroButton(s: SectionOf<'hero'>) {
+  if (s.button === 'auto') {
+    return classesHref ? { label: classes.length > 0 ? 'See upcoming classes' : 'Classes', href: classesHref } : null;
+  }
+  return s.button ? { label: s.button.label, href: href(s.button) } : null;
+}
+---
+{first?.type !== 'hero' && <PageHeading title={page.slug === '' ? settings.displayName : page.title} />}
+{groups.map((g) => {
+  if (g.kind === 'pair') return <AboutNewsletter about={g.about} news={g.news} contactEmail={settings.contactEmail} />;
+  const s = g.section;
+  switch (s.type) {
+    case 'hero':
+      return <Hero section={s} name={settings.displayName} button={heroButton(s)} />;
+    case 'classes':
+      return <Classes section={s} classes={classes} labels={labels} newsletterHref={newsletterHref} />;
+    case 'work':
+      return <WorkGrid section={s} items={s.items ?? autoWork} />;
+    case 'about':
+      return <AboutNewsletter about={s} contactEmail={settings.contactEmail} />;
+    case 'newsletter':
+      return <AboutNewsletter news={s} contactEmail={settings.contactEmail} />;
+    case 'text':
+      return <Text section={s} />;
+    case 'text_photo':
+      return <TextPhoto section={s} buttonHref={s.button ? href(s.button) : null} />;
+    case 'gallery':
+      return <Gallery section={s} />;
+    case 'quote':
+      return <Quote section={s} />;
+    case 'faq':
+      return <Faq section={s} />;
+    case 'button':
+      return <ButtonBlock section={s} buttonHref={href(s.button)} />;
+  }
+})}

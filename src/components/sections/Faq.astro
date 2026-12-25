@@ -1,0 +1,23 @@
+---
+import type { SectionOf } from '../../lib/types';
+import { paragraphs } from '../../lib/format';
+import { SECTION_DEFAULTS } from '../../lib/pages';
+import { sectionAttrs, themeClasses } from '../../lib/render';
+
+interface Props {
+  section: SectionOf<'faq'>;
+}
+const { section: s } = Astro.props;
+const headingId = `${s.anchor ?? `faq-${s.id}`}-h`;
+---
+<section class:list={['block', 'faq', ...themeClasses(s.theme)]} {...sectionAttrs(s)} aria-labelledby={headingId}>
+  <h2 id={headingId}>{s.heading ?? SECTION_DEFAULTS.faqHeading}</h2>
+  <div class="faq-list">
+    {s.items.map((item) => (
+      <details>
+        <summary>{item.question}</summary>
+        <div class="answer copy">{paragraphs(item.answer).map((p) => <p>{p}</p>)}</div>
+      </details>
+    ))}
+  </div>
+</section>

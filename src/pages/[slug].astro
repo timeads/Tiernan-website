@@ -1,0 +1,17 @@
+---
+/** Pages other than home (DATA_CONTRACT.md §4.1): /<slug>. */
+import type { GetStaticPaths } from 'astro';
+import PageView from '../components/PageView.astro';
+import { getContent } from '../lib/content';
+
+export const getStaticPaths = (async () => {
+  const content = await getContent({});
+  return content.pages.filter((p) => p.slug !== '').map((p) => ({ params: { slug: p.slug } }));
+}) satisfies GetStaticPaths;
+
+// Static builds: one file per page. Live preview: looked up in this request's draft.
+const content = await getContent(Astro.locals);
+const page = content.pages.find((p) => p.slug !== '' && p.slug === Astro.params.slug);
+if (!page) return new Response(null, { status: 404, statusText: 'Not found' });
+---
+<PageView page={page} content={content} />

@@ -6,15 +6,22 @@
  *  - `suite`: the Website tool in Maker Business Suite, published or, on a
  *    preview build, the draft (§3).
  * Both are validated here; anything malformed fails the build, so a bad save
- * never replaces the live site.
+ * never replaces the live site. Pages and sections (schema 2, §4) are checked by the
+ * schemas in pages.ts; schema 1 and the files get the §4.4 home page.
+ *
+ * Pages call getContent(Astro.locals). A static build reads the content once; the live
+ * preview server (LIVE_PREVIEW, §4.5) reads it on every request, shared within the request.
  */
 import type { ImageMetadata } from 'astro';
 import { z } from 'astro/zod';
 import siteJson from '../content/site.json';
 import portfolioJson from '../content/portfolio.json';
 import classesJson from '../content/classes.json';
-import { contentEndpoint, contentSource } from './config';
-import type { ImageRef, PortfolioItem, SiteSettings } from './types';
+import { contentEndpoint, contentSource, livePreview } from './config';
+import {
+  defaultHomePage, labelsSchema, pagesSchema, slugify, suitePhoto, toPages, DEFAULT_LABELS, type SuitePage,
+} from './pages';
+import type { ImageRef, Labels, Page, PortfolioItem, SiteSettings } from './types';
 
 /** A photo before it has alt text: a file in this repo, or a URL from the suite. */
 interface Photo {
@@ -28,6 +35,10 @@ interface RawContent {
   /** Published version from the suite, `draft-<revision>` for a draft, 0 for the files. */
   version: number | string;
   draft: boolean;
+  /** 2 when the answer has pages (§4); 1 for §3.1 answers and the files. */
+  schema: 1 | 2;
+  pages: SuitePage[] | null;
+  labels: Labels;
   site: {
     display_name: string;
     tagline: string | null;
@@ -39,9 +50,12 @@ interface RawContent {
     cancellation_policy: string | null;
     seo_title: string | null;
     seo_description: string | null;
+    footer_note: string | null;
   };
   /** Visible pieces only, in site order. */
   pieces: {
+    /** The suite's id (sections refer to pieces by it); null for the files. */
+    id: string | null;
     title: string;
     photo: Photo;
     alt: string | null;
@@ -144,10 +158,13 @@ function fromFiles(): RawContent {
   return {
     version: 0,
     draft: false,
-    site: { ...site, about_photo: site.about_photo ? upload(site.about_photo, 'site.json about_photo') : null },
+    schema: 1,
+    pages: null,
+    labels: DEFAULT_LABELS,
+    site: { ...site, footer_note: null, about_photo: site.about_photo ? upload(site.about_photo, 'site.json about_photo') : null },
     pieces: pieces
       .filter((p) => p.visible)
-      .map(({ image, visible: _visible, ...p }) => ({ ...p, photo: upload(image, `portfolio.json "${p.title}"`) })),
+      .map(({ image, visible: _visible, ...p }) => ({ ...p, id: null, photo: upload(image, `portfolio.json "${p.title}"`) })),
     extras: extras.map(({ image, ...e }) => ({ ...e, photo: image ? upload(image, `classes.json "${e.service}"`) : null })),
   };
 }
@@ -156,18 +173,16 @@ function fromFiles(): RawContent {
 // Source 2: the suite's Website tool (§3.1, §3.2)
 // ---------------------------------------------------------------------------
 
-const suitePhoto = z.object({
-  url: z.url().refine((u) => u.startsWith('https://'), 'photos must be https'),
-  width: z.number().int().positive(),
-  height: z.number().int().positive(),
-});
-
 const suiteContentSchema = z.discriminatedUnion('found', [
-  z.object({
+  z
+    .object({
     found: z.literal(true),
     version: z.number().int().nonnegative(),
     draft: z.boolean(),
     draft_revision: z.number().int().nonnegative().nullish(),
+    schema: z.number().int().nullish(),
+    pages: pagesSchema.nullish(),
+    labels: labelsSchema,
     site: z.object({
       display_name: z.string().trim().min(1, 'Name is required'),
       tagline: text,
@@ -179,9 +194,11 @@ const suiteContentSchema = z.discriminatedUnion('found', [
       cancellation_policy: text,
       seo_title: text,
       seo_description: text,
+      footer_note: text,
     }),
     pieces: z.array(
       z.object({
+        id: text,
         title: z.string().trim().min(1, 'Every piece needs a title'),
         photo: suitePhoto,
         alt: text,
@@ -201,7 +218,14 @@ const suiteContentSchema = z.discriminatedUnion('found', [
         what_to_bring: text,
       }),
     ),
-  }),
+  })
+    .superRefine((d, ctx) => {
+      // §4: pages make it schema 2. Anything else this site doesn't know how to show fails.
+      if (d.pages && d.schema !== 2) ctx.addIssue({ code: 'custom', path: ['schema'], message: `pages need "schema": 2, got ${d.schema}` });
+      if (!d.pages && d.schema != null && d.schema !== 1) {
+        ctx.addIssue({ code: 'custom', path: ['pages'], message: `"schema": ${d.schema} needs pages` });
+      }
+    }),
   z.object({ found: z.literal(false) }),
 ]);
 
@@ -231,66 +255,18 @@ async function fromSuite(): Promise<RawContent> {
   return {
     version: data.draft ? `draft-${data.draft_revision}` : data.version,
     draft: data.draft,
+    schema: data.pages ? 2 : 1,
+    pages: data.pages ?? null,
+    labels: data.labels,
     site: { ...data.site, about_photo: data.site.about_photo ? fromUrl(data.site.about_photo) : null },
     pieces: data.pieces.map(({ photo, ...p }) => ({ ...p, photo: fromUrl(photo) })),
     extras: data.class_extras.map(({ photo, ...e }) => ({ ...e, photo: photo ? fromUrl(photo) : null })),
   };
 }
 
-const raw: RawContent = contentSource === 'suite' ? await fromSuite() : fromFiles();
-
 // ---------------------------------------------------------------------------
 // What the pages use
 // ---------------------------------------------------------------------------
-
-const withAlt = (photo: Photo, alt: string): ImageRef => ({ ...photo, alt });
-
-/** The content version this build shows: written to /site-version.json. */
-export const contentVersion = raw.version;
-export const contentIsDraft = raw.draft;
-
-export const siteSettings: SiteSettings = {
-  displayName: raw.site.display_name,
-  tagline: raw.site.tagline,
-  intro: raw.site.intro,
-  bio: raw.site.bio,
-  aboutPhoto: raw.site.about_photo ? withAlt(raw.site.about_photo, `Portrait of ${raw.site.display_name}`) : null,
-  instagramUrl: raw.site.instagram_url,
-  contactEmail: raw.site.contact_email,
-  cancellationPolicy: raw.site.cancellation_policy,
-  seoTitle: raw.site.seo_title,
-  seoDescription: raw.site.seo_description,
-};
-
-const slugify = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '') || 'piece';
-
-/** Visible pieces in the order set by the editor. */
-export const portfolio: PortfolioItem[] = (() => {
-  const used = new Set<string>();
-  return raw.pieces.map((p, i) => {
-    let id = slugify(p.title);
-    if (used.has(id)) id = `${id}-${i + 1}`;
-    used.add(id);
-    return {
-      id,
-      title: p.title,
-      year: p.year,
-      sizeValue: p.size,
-      sizeLabel: p.size_label,
-      materials: p.materials,
-      hero: p.hero,
-      image: withAlt(p.photo, p.alt || `${p.title}, ceramic piece by ${raw.site.display_name}`),
-    };
-  });
-})();
-
-/** The hero piece: the first one ticked "Top of the page", else the first visible piece. */
-export const heroItem: PortfolioItem | null = portfolio.find((p) => p.hero) ?? portfolio[0] ?? null;
 
 export interface ClassExtras {
   image: ImageRef | null;
@@ -299,32 +275,122 @@ export interface ClassExtras {
   whatToBring: string | null;
 }
 
-/** Extras for a suite class, by the class's slug in the suite. */
-export function classExtras(serviceSlug: string, title: string): ClassExtras | null {
-  const e = raw.extras.find((x) => x.service === serviceSlug);
-  if (!e) return null;
+export interface Content {
+  /** 1: §3.1 or the files, laid out as the §4.4 home page. 2: pages and sections (§4). */
+  schema: 1 | 2;
+  /** The content version shown: written to /site-version.json. */
+  version: number | string;
+  draft: boolean;
+  settings: SiteSettings;
+  /** Visible pieces in the order set by the editor. */
+  portfolio: PortfolioItem[];
+  /** The piece ticked "Top of the page", else the first visible piece. */
+  heroItem: PortfolioItem | null;
+  labels: Labels;
+  /** Home first. */
+  pages: Page[];
+  /** Extras for a suite class, by the class's slug in the suite. */
+  classExtras(serviceSlug: string, title: string): ClassExtras | null;
+  /** Today's content in the suite's §3.1 shape (§3.4). */
+  exportJson(site: URL): Record<string, unknown>;
+}
+
+const withAlt = (photo: Photo, alt: string): ImageRef => ({ ...photo, alt });
+
+function derive(raw: RawContent): Content {
+  const name = raw.site.display_name;
+  const used = new Set<string>();
+  const portfolio: PortfolioItem[] = raw.pieces.map((p, i) => {
+    let id = slugify(p.title) || 'piece';
+    if (used.has(id)) id = `${id}-${i + 1}`;
+    used.add(id);
+    return {
+      id,
+      pieceId: p.id,
+      title: p.title,
+      year: p.year,
+      sizeValue: p.size,
+      sizeLabel: p.size_label,
+      materials: p.materials,
+      hero: p.hero,
+      image: withAlt(p.photo, p.alt || `${p.title}, ceramic piece by ${name}`),
+    };
+  });
+  const heroItem = portfolio.find((p) => p.hero) ?? portfolio[0] ?? null;
+  const aboutPhoto = raw.site.about_photo ? withAlt(raw.site.about_photo, `Portrait of ${name}`) : null;
+
+  const pages = raw.pages
+    ? toPages(raw.pages, {
+        photo: (p, alt) => withAlt(fromUrl(p), alt),
+        pieceById: (id) => portfolio.find((p) => p.pieceId === id),
+        heroPiece: heroItem,
+        displayName: name,
+      })
+    : [defaultHomePage({ intro: raw.site.intro, bio: raw.site.bio, aboutPhoto, heroPiece: heroItem })];
+
   return {
-    image: e.photo ? withAlt(e.photo, `${title}, class at ${raw.site.display_name}'s studio`) : null,
-    summary: e.summary,
-    whatsIncluded: e.whats_included,
-    whatToBring: e.what_to_bring,
+    schema: raw.schema,
+    version: raw.version,
+    draft: raw.draft,
+    settings: {
+      displayName: name,
+      tagline: raw.site.tagline,
+      intro: raw.site.intro,
+      bio: raw.site.bio,
+      aboutPhoto,
+      instagramUrl: raw.site.instagram_url,
+      contactEmail: raw.site.contact_email,
+      cancellationPolicy: raw.site.cancellation_policy,
+      seoTitle: raw.site.seo_title,
+      seoDescription: raw.site.seo_description,
+      footerNote: raw.site.footer_note,
+    },
+    portfolio,
+    heroItem,
+    labels: raw.labels,
+    pages,
+    classExtras(serviceSlug, title) {
+      const e = raw.extras.find((x) => x.service === serviceSlug);
+      if (!e) return null;
+      return {
+        image: e.photo ? withAlt(e.photo, `${title}, class at ${name}'s studio`) : null,
+        summary: e.summary,
+        whatsIncluded: e.whats_included,
+        whatToBring: e.what_to_bring,
+      };
+    },
+    // For the Website tool's "Import from my site". Photos are full-size URLs on this site,
+    // or the suite's own URLs. Pages are left out: the suite makes them from this (§4.4).
+    exportJson(site) {
+      const photo = (p: Photo | null) =>
+        p ? { url: typeof p.src === 'string' ? p.src : new URL(p.src.src, site).href, width: p.width, height: p.height } : null;
+      const { footer_note: _note, ...siteFields } = raw.site;
+      return {
+        found: true,
+        version: typeof raw.version === 'number' ? raw.version : 0,
+        published_at: null,
+        draft: false,
+        site: { ...siteFields, about_photo: photo(raw.site.about_photo) },
+        pieces: raw.pieces.map(({ photo: p, id: _id, ...rest }) => ({ ...rest, photo: photo(p) })),
+        class_extras: raw.extras.map(({ photo: p, ...rest }) => ({ ...rest, photo: photo(p) })),
+      };
+    },
   };
 }
 
+/** Reads and validates the content now. Throws on anything invalid. */
+export async function loadContent(): Promise<Content> {
+  return derive(contentSource === 'suite' ? await fromSuite() : fromFiles());
+}
+
+let memo: Promise<Content> | undefined;
+
 /**
- * Today's content in the suite's shape (§3.4), for the Website tool's "Import from my site".
- * Photos are full-size URLs on this site, or the suite's own URLs.
+ * The content for this page. Static builds read it once for the whole build; the live
+ * preview server reads it once per request (kept on `locals`), so every request shows the
+ * latest draft.
  */
-export function contentExport(site: URL) {
-  const photo = (p: Photo | null) =>
-    p ? { url: typeof p.src === 'string' ? p.src : new URL(p.src.src, site).href, width: p.width, height: p.height } : null;
-  return {
-    found: true,
-    version: typeof raw.version === 'number' ? raw.version : 0,
-    published_at: null,
-    draft: false,
-    site: { ...raw.site, about_photo: photo(raw.site.about_photo) },
-    pieces: raw.pieces.map(({ photo: p, ...rest }) => ({ ...rest, photo: photo(p) })),
-    class_extras: raw.extras.map(({ photo: p, ...rest }) => ({ ...rest, photo: photo(p) })),
-  };
+export function getContent(locals: App.Locals): Promise<Content> {
+  if (livePreview) return (locals.content ??= loadContent());
+  return (memo ??= loadContent());
 }

@@ -1,0 +1,38 @@
+---
+import Photo from '../Photo.astro';
+import type { SectionOf } from '../../lib/types';
+import { paragraphs } from '../../lib/format';
+import { sectionAttrs, splitLastWord, themeClasses } from '../../lib/render';
+
+interface Props {
+  section: SectionOf<'hero'>;
+  /** Used when the hero has no heading of its own. */
+  name: string;
+  /** The button's words and href, already resolved (null = no button). */
+  button: { label: string; href: string } | null;
+}
+const { section: s, name, button } = Astro.props;
+const [first, rest] = splitLastWord(s.heading ?? name);
+---
+<section class:list={['hero', ...themeClasses(s.theme)]} aria-label="Introduction" {...sectionAttrs(s)}>
+  <div>
+    <h1>{first}{rest && <span>{rest}</span>}</h1>
+    {paragraphs(s.body).map((p) => <p>{p}</p>)}
+    {button && <a class="btn" href={button.href}>{button.label}</a>}
+  </div>
+  {s.image && (
+    <figure>
+      <div class="photo">
+        <Photo
+          image={s.image}
+          width={1400}
+          widths={[900, 1400]}
+          sizes="(max-width: 760px) calc(100vw - 40px), 440px"
+          eager
+          priority
+        />
+      </div>
+      {s.caption && <figcaption class="lbl"><span>{s.caption.title}</span>{s.caption.meta && <span>{s.caption.meta}</span>}</figcaption>}
+    </figure>
+  )}
+</section>

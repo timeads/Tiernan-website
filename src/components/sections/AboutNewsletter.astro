@@ -1,0 +1,65 @@
+---
+/**
+ * About and newsletter. Side by side in one indigo block when an about is followed directly
+ * by a newsletter, both indigo (DATA_CONTRACT.md §4.1, as in design-reference/index.html);
+ * otherwise each one on its own.
+ */
+import Photo from '../Photo.astro';
+import NewsletterForm from './NewsletterForm.astro';
+import type { SectionOf } from '../../lib/types';
+import { paragraphs } from '../../lib/format';
+import { SECTION_DEFAULTS } from '../../lib/pages';
+import { sectionAttrs, themeClasses } from '../../lib/render';
+
+interface Props {
+  about?: SectionOf<'about'> | null;
+  news?: SectionOf<'newsletter'> | null;
+  contactEmail: string | null;
+}
+const { about = null, news = null, contactEmail } = Astro.props;
+const pair = Boolean(about && news);
+const theme = (about ?? news)!.theme;
+const bio = paragraphs(about?.body);
+const newsBody = news ? paragraphs(news.body ?? SECTION_DEFAULTS.newsletterBody) : [];
+const buttonLabel = news?.buttonLabel ?? SECTION_DEFAULTS.newsletterButton;
+---
+{pair ? (
+  <section class:list={['bottom', ...themeClasses(theme)]} aria-label="About and newsletter">
+    <div {...sectionAttrs(about!)}>
+      <h2>{about!.heading ?? SECTION_DEFAULTS.aboutHeading}</h2>
+      {about!.image && (
+        <div class="about-photo">
+          <Photo image={about!.image} width={800} aspect={4 / 5} widths={[400, 800]} sizes="280px" />
+        </div>
+      )}
+      {bio.map((p) => <p>{p}</p>)}
+    </div>
+    <div {...sectionAttrs(news!)}>
+      <h2>{news!.heading ?? SECTION_DEFAULTS.newsletterHeading}</h2>
+      {newsBody.map((p) => <p>{p}</p>)}
+      <NewsletterForm buttonLabel={buttonLabel} contactEmail={contactEmail} />
+    </div>
+  </section>
+) : about ? (
+  <section class:list={['bottom', 'solo', 'about-solo', { 'has-photo': about.image }, ...themeClasses(theme)]} {...sectionAttrs(about)}>
+    <div>
+      <h2>{about.heading ?? SECTION_DEFAULTS.aboutHeading}</h2>
+      {bio.map((p) => <p>{p}</p>)}
+    </div>
+    {about.image && (
+      <div class="about-photo">
+        <Photo image={about.image} width={900} aspect={4 / 5} widths={[450, 900]} sizes="(max-width: 760px) calc(100vw - 40px), 360px" />
+      </div>
+    )}
+  </section>
+) : (
+  <section class:list={['bottom', 'solo', 'news-solo', ...themeClasses(theme)]} {...sectionAttrs(news!)}>
+    <div>
+      <h2>{news!.heading ?? SECTION_DEFAULTS.newsletterHeading}</h2>
+      {newsBody.map((p) => <p>{p}</p>)}
+    </div>
+    <div>
+      <NewsletterForm buttonLabel={buttonLabel} contactEmail={contactEmail} />
+    </div>
+  </section>
+)}

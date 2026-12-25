@@ -3,7 +3,7 @@
  * straight to Maker Business Suite (they work without JS); this only checks
  * the fields, shows "Opening checkout…" and reads the suite's answer from the URL.
  */
-import { getAvailability, live, seatsText, type Availability } from './api';
+import { getAvailability, labels, live, seatsText, type Availability } from './api';
 
 const MAX = 4;
 
@@ -12,6 +12,7 @@ const ERRORS: Record<string, string> = {
   full: 'Not enough seats left for that. Choose fewer seats, or join the waitlist.',
   taken: 'Not enough seats left for that. Choose fewer seats, or join the waitlist.',
   gone: 'That date isn’t open for booking any more.',
+  closed: 'Online booking for this class has closed. Get in touch and we’ll see what we can do.',
   payments_off: 'Online booking isn’t open right now. Please email to book a seat.',
   failed: 'Something went wrong opening checkout. Please try again.',
 };
@@ -56,7 +57,7 @@ export function initCheckout() {
   const apply = (a: Availability) => {
     latest = a;
     card.dataset.status = a.status;
-    priceEl.textContent = a.status === 'sold_out' ? 'Sold out' : priceText;
+    priceEl.textContent = a.status === 'sold_out' ? labels.soldOut : priceText;
     seatsEl.textContent = seatsText(a);
     seatsEl.classList.toggle('low', a.status === 'low');
     const bookable = a.status === 'open' || a.status === 'low';

@@ -112,7 +112,8 @@ the customer's manage-booking page. **Keep that as it is.**
 
 - Use `{return_to}?notice=cancelled` as Stripe's `cancel_url`.
 - Redirect errors to `{return_to}?error=<reason>`, where the reason is one of `details`,
-  `phone`, `gone`, `full`, `taken`, `payments_off` or `failed`.
+  `phone`, `gone`, `full`, `taken`, `payments_off`, `closed` (inside the workspace's online
+  booking cut-off; the feed sends `bookings_closed: true` for such a date) or `failed`.
 - Optional: show a "Back to {site}" link on the manage-booking page.
 
 Ignore `return_to` when its origin isn't allowed. Without it, behavior stays exactly as today.
@@ -142,7 +143,7 @@ counts and sold-out status are live and don't need a build.
 
 ---
 
-## 3. Site content from the suite: **site side built; suite side in progress** (replaces §1 when switched)
+## 3. Site content from the suite: **live since Dec 2026** (replaces §1)
 
 Brief: `docs/SITE_CONTENT_BRIEF.md`. The site picks its source with `CONTENT_SOURCE`
 (`files`, the default, is §1; `suite` is this section). Switching is settings only: README,
@@ -217,6 +218,140 @@ once its draft revision is at least the one saved when Preview was clicked.
 Every build also writes `/content-export.json`: today's content in the §3.1 shape, with each
 photo as its full-size URL on the live site. The suite's Website tool offers "Import from my
 site" once, which copies text and photos from it into the draft.
+
+## 4. Pages, sections and live preview (content schema 2): **site side built; suite side in progress**
+
+Brief for the suite side: docs/WEBSITE_V2_BRIEF.md. Schema 2 adds to §3, it removes nothing:
+a response without `pages` is schema 1 and the site lays the home page out as before (§4.4).
+
+### 4.1 Response additions (`/api/site/content`, published and draft)
+
+```jsonc
+{
+  "found": true, "version": 9, "draft": false,
+  "schema": 2,
+  "site": {                     // §3.1 fields stay. intro, bio and about_photo are still sent
+                                // (copied from the home page's first hero / about section) for
+                                // older builds, but a schema-2 site reads them from sections.
+    "display_name": "…", "tagline": "…" | null, "instagram_url": "…" | null,
+    "contact_email": "…" | null, "cancellation_policy": "…" | null,
+    "seo_title": "…" | null, "seo_description": "…" | null,
+    "footer_note": "…" | null    // new: one short line in the footer
+  },
+  "labels": { … },              // §4.3; every key optional, null = the site's default
+  "pieces": [ … ],              // as §3.1 (visible pieces, site order, with ids)
+  "class_extras": [ … ],        // as §3.1
+  "pages": [ Page, … ]          // new; exactly one has "slug": ""
+}
+```
+
+**Page**
+
+```jsonc
+{ "id": "uuid",
+  "slug": "",                   // "" = home (exactly one, always first). Else ^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$
+                                // and not reserved: classes, api, assets, _astro, admin, 404,
+                                // robots, sitemap, site-version, content-export, preview
+  "title": "Press",             // required; the page's <h1> unless its first section is a hero
+  "in_nav": true,               // a link in the header (home is never listed; its sections are, §4.2)
+  "nav_label": "Press" | null,  // header words; null = title
+  "seo_title": "…" | null, "seo_description": "…" | null,
+  "sections": [ Section, … ] }  // visible sections only, in page order (hidden ones are left out)
+```
+
+At most 20 pages and 30 sections a page. Pages come in header order.
+
+**Section**: common fields, then one `type` with its own fields. All text is plain (a blank
+line starts a paragraph; the site never renders HTML). Empty strings are sent as `null`.
+
+```jsonc
+{ "id": "uuid", "type": "text",
+  "theme": "indigo" | "marigold" | "bone" | null,   // null = the type's default
+  "anchor": "studio" | null,    // ^[a-z][a-z0-9-]{0,39}$, unique on its page; becomes the section's
+                                // id (so /#studio and Button links work)
+  "nav_label": "Studio" | null, // home page only: shown in the header, linking to #anchor
+                                // (the site uses the type's default anchor when anchor is null)
+  …type fields }
+```
+
+| `type` | Fields (all nullable unless marked) | Default theme · anchor | At most |
+| --- | --- | --- | --- |
+| `hero` | `heading` (null = `site.display_name`; its last word drops to the pink second line), `body`, `button` Button, `piece_id` (null = the piece marked hero, else the first), `photo` Photo + `alt` + `caption` (a photo set here wins over the piece) | indigo · — | 1 a page, first only |
+| `classes` | `heading` ("Upcoming classes"), `empty_text` ("No classes on the calendar right now…") | marigold · `classes` | 1 a site |
+| `work` | `heading` ("Work"), `piece_ids` uuid[] (null = every visible piece, less one shown in a hero on the same page), `show_count` (default true) | bone · `work` | — |
+| `about` | `heading` ("About"), `body`, `photo` Photo + `alt` | indigo · `about` | — |
+| `newsletter` | `heading` ("Hear about new classes first"), `body` ("One email when a new class opens. Nothing else."), `button_label` ("Sign up") | indigo · `news` | 1 a site |
+| `text` | `heading`, `body` (**required**) | bone · — | — |
+| `text_photo` | `heading`, `body` (**required**), `photo` Photo (**required**) + `alt`, `photo_side` "left" \| "right" (default right), `button` Button | bone · — | — |
+| `gallery` | `heading`, `photos` (**required**, 1–24): `[{ "photo": Photo, "alt": …, "caption": … }]` | bone · — | — |
+| `quote` | `text` (**required**), `attribution` | marigold · — | — |
+| `faq` | `heading` ("Questions"), `items` (**required**, 1–30): `[{ "question": …, "answer": … }]` (both required) | bone · `faq` | — |
+| `button` | `heading`, `body`, `button` Button (**required**) | marigold · — | — |
+
+`Button = { "label": "Book a class", "link": "…" }`, both required. `link` is one of
+`https://…`, `mailto:…`, `/` or `/<page slug>`, `#<anchor>` or `/<page slug>#<anchor>`
+(`/#<anchor>` for home), or `/classes`. Anything else is refused by the suite and fails the build.
+
+Layout rules the site applies (the suite's preview shows them as the site does):
+- An `about` followed directly by a `newsletter`, both on the indigo theme, share one
+  two-column block (as in design-reference/index.html).
+- `classes` lists the coming classes from §2.1; `piece_id` / `piece_ids` that aren't visible
+  pieces are skipped.
+
+### 4.2 Header
+
+Home page: every home section with a `nav_label`, in page order, linking to `/#<anchor>`.
+Then every other page with `in_nav`, linking to `/<slug>`. A schema-1 site shows Work, Classes,
+About, Newsletter as today; once it moves to schema 2 the header follows page order (Classes,
+Work, About, Newsletter for the §4.4 page), which is accepted.
+
+### 4.3 `labels`: site-wide words
+
+Every key is optional; null or missing means the default shown.
+
+| Key | Default |
+| --- | --- |
+| `class_eyebrow` | Class |
+| `class_about_heading` | About the class |
+| `class_included_heading` | What’s included |
+| `class_bring_heading` | What to bring |
+| `class_policy_heading` | Cancellation policy |
+| `book_button` | Book a seat |
+| `waitlist_button` | Join the waitlist |
+| `waitlist_note` | This class is full. Join the waitlist and you’ll get an email if a seat opens up. |
+| `sold_out` | Sold out |
+| `eventbrite_note` | Also listed on Eventbrite |
+| `not_found_text` | That page doesn’t exist, or the class has already happened. |
+
+### 4.4 Schema 1 and the CMS files
+
+A response without `pages` (or `CONTENT_SOURCE=files`) gets a home page made from §3.1:
+hero (`intro`, the hero piece), classes, work, about (`bio`, `about_photo`), newsletter, with
+`nav_label`s Work, Classes, About, Newsletter. So the site keeps working while the suite moves
+to schema 2, and the suite's first schema-2 draft is made the same way.
+
+### 4.5 Live preview
+
+The editor shows the real site beside the fields, without a build:
+
+- **Preview server.** This repo, run with `LIVE_PREVIEW=true`, renders every page on request
+  from the draft (§3.2). It runs on Railway (Node adapter) next to the suite, with the
+  Preview environment's variables (`CONTENT_SOURCE=suite`, `SITE_PREVIEW_TOKEN`, the booking
+  ones) plus `FRAME_ANCESTORS=<suite origin>`. It sends `X-Robots-Tag: noindex`,
+  `Content-Security-Policy: frame-ancestors <FRAME_ANCESTORS>` and `Cache-Control: no-store`,
+  shows the preview bar, and turns booking off. Photos are shown from their suite URLs
+  (no resizing). `/site-version.json` answers with the draft it just read.
+- **The suite** saves this server's address as the preview address, shows it in an iframe
+  beside the editor (on the page being edited), and after each saved change posts
+  `{ "type": "site-preview:reload" }` to the iframe. The page reloads in place, keeping its
+  scroll position.
+- **Click to edit.** In live preview each section carries `data-section-id="<id>"`; a click
+  on one posts `{ "type": "site-preview:select", "section": "<id>", "page": "<slug>" }` to the
+  parent window (only to `FRAME_ANCESTORS`). The editor opens that section. The editor can post
+  `{ "type": "site-preview:show", "section": "<id>" }` to scroll the preview to a section.
+  Messages from any other origin are ignored.
+- **Publish** is unchanged: a static build on Cloudflare Pages (§3.3). The Cloudflare
+  `preview` branch and Preview hook stay as a fallback but are no longer needed.
 
 ---
 

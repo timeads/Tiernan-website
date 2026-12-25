@@ -2,19 +2,29 @@
 import Photo from '../../components/Photo.astro';
 import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
-import { siteSettings as settings, heroItem as hero } from '../../lib/content';
+import { getContent } from '../../lib/content';
 import { getUpcomingClasses } from '../../lib/classes';
+import { sectionHref } from '../../lib/pages';
 import { longDate, timeRange, price, seatsLabel, paragraphs, dayNumber, monthYear, weekdayShort } from '../../lib/format';
-import { MAX_SEATS_PER_BOOKING, bookingWorkspace, endpoints, liveEnabled } from '../../lib/config';
+import { MAX_SEATS_PER_BOOKING, bookingWorkspace, endpoints, liveEnabled, livePreview } from '../../lib/config';
 import { ogImageUrl, eventLd } from '../../lib/seo';
 import type { UpcomingClass } from '../../lib/types';
 
 export const getStaticPaths = (async () => {
-  const classes = await getUpcomingClasses();
+  const classes = await getUpcomingClasses({});
   return classes.map((c) => ({ params: { slug: c.slug }, props: { c } }));
 }) satisfies GetStaticPaths;
 
-const { c } = Astro.props as { c: UpcomingClass };
+const content = await getContent(Astro.locals);
+const { settings, heroItem: hero, labels } = content;
+// Static builds get the class from getStaticPaths; the live preview looks it up per request.
+const c = livePreview
+  ? (await getUpcomingClasses(Astro.locals)).find((x) => x.slug === Astro.params.slug)
+  : (Astro.props as { c: UpcomingClass }).c;
+if (!c) return new Response(null, { status: 404, statusText: 'Not found' });
+const classesHref = sectionHref(content.pages, 'classes', null) ?? '/';
+const home = content.pages[0];
+const activeNav = home.sections.find((s) => s.type === 'classes' && s.navLabel)?.anchor ?? null;
 const pageUrl = new URL(`/classes/${c.slug}`, Astro.site).href;
 const og = await ogImageUrl(c.image ?? hero?.image, Astro.site);
 
@@ -30,12 +40,12 @@ const description = `${shortWhen}, ${timeRange(c.startsAt, c.endsAt)} ET · ${pr
   description={description}
   ogImage={og}
   jsonLd={eventLd(c, settings, pageUrl, og)}
-  active="classes"
+  active={activeNav}
 >
-  <nav class="crumbs lbl" aria-label="Breadcrumb"><a href="/#classes">← All classes</a></nav>
+  <nav class="crumbs lbl" aria-label="Breadcrumb"><a href={classesHref}>← All classes</a></nav>
   <article class="class-page">
     <div class="intro">
-      <p class="lbl" style="color:var(--mute)">Class</p>
+      <p class="lbl" style="color:var(--mute)">{labels.classEyebrow}</p>
       <h1>{c.title}</h1>
       <p class="when"><time datetime={c.startsAt.toISOString()}>{longDate(c.startsAt)}</time><br />{timeRange(c.startsAt, c.endsAt)} ET</p>
       {c.location && <p class="where">{c.location}</p>}
@@ -58,25 +68,25 @@ const description = `${shortWhen}, ${timeRange(c.startsAt, c.endsAt)} ET · ${pr
     <div class="details">
       {c.description && (
         <section class="prose" aria-labelledby="about-class">
-          <h2 id="about-class">About the class</h2>
+          <h2 id="about-class">{labels.classAboutHeading}</h2>
           {paragraphs(c.description).map((p) => <p>{p}</p>)}
         </section>
       )}
       {c.whatsIncluded && (
         <section class="prose" aria-labelledby="included">
-          <h2 id="included">What’s included</h2>
+          <h2 id="included">{labels.classIncludedHeading}</h2>
           {paragraphs(c.whatsIncluded).map((p) => <p>{p}</p>)}
         </section>
       )}
       {c.whatToBring && (
         <section class="prose" aria-labelledby="bring">
-          <h2 id="bring">What to bring</h2>
+          <h2 id="bring">{labels.classBringHeading}</h2>
           {paragraphs(c.whatToBring).map((p) => <p>{p}</p>)}
         </section>
       )}
       {settings.cancellationPolicy && (
         <section class="prose" aria-labelledby="policy">
-          <h2 id="policy">Cancellation policy</h2>
+          <h2 id="policy">{labels.classPolicyHeading}</h2>
           {paragraphs(settings.cancellationPolicy).map((p) => <p>{p}</p>)}
         </section>
       )}
@@ -90,7 +100,7 @@ const description = `${shortWhen}, ${timeRange(c.startsAt, c.endsAt)} ET · ${pr
       data-price-text={priceText}
       data-status={c.status}
     >
-      <div class="price" data-price>{soldOut ? 'Sold out' : priceText}</div>
+      <div class="price" data-price>{soldOut ? labels.soldOut : priceText}</div>
       <div class:list={['lbl', 'seats', { low: c.status === 'low' }]} data-seats>{seatsLabel(c.status, c.seatsLeft, c.capacity)}</div>
       <p class="msg" data-msg role="status" aria-live="polite"></p>
 
@@ -109,7 +119,7 @@ const description = `${shortWhen}, ${timeRange(c.startsAt, c.endsAt)} ET · ${pr
         <label class="lbl" for="book-email">Email</label>
         <input id="book-email" name="email" type="email" autocomplete="email" required />
         <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" type="text" tabindex="-1" autocomplete="off" /></label></div>
-        <button class="btn" type="submit">Book a seat</button>
+        <button class="btn" type="submit">{labels.bookButton}</button>
         <p class="note">Up to {MAX_SEATS_PER_BOOKING} seats per booking. You’ll pay on the next page, through Stripe. Your confirmation email has the address and details.</p>
       </form>
 
@@ -118,13 +128,13 @@ const description = `${shortWhen}, ${timeRange(c.startsAt, c.endsAt)} ET · ${pr
         <input type="hidden" name="service" value={c.serviceSlug} />
         <input type="hidden" name="session" value={c.sessionId} />
         <input type="hidden" name="return_to" value={pageUrl} />
-        <p class="note first">This class is full. Join the waitlist and you’ll get an email if a seat opens up.</p>
+        <p class="note first">{labels.waitlistNote}</p>
         <label class="lbl" for="wait-name">Your name</label>
         <input id="wait-name" name="name" type="text" autocomplete="name" required maxlength="120" />
         <label class="lbl" for="wait-email">Email</label>
         <input id="wait-email" name="email" type="email" autocomplete="email" required />
         <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" type="text" tabindex="-1" autocomplete="off" /></label></div>
-        <button class="btn ghost" type="submit">Join the waitlist</button>
+        <button class="btn ghost" type="submit">{labels.waitlistButton}</button>
       </form>
     </aside>
   </article>

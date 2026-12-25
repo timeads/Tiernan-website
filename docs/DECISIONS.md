@@ -13,6 +13,7 @@ The build plan was written around TuftBooking. These decisions replace the parts
 | Waitlist as optional Phase 6 | **Live now**: sold-out classes show a waitlist form | The suite already has it |
 | Newsletter via a new `subscribers` table | A hosted newsletter provider's form (`PUBLIC_NEWSLETTER_ACTION`) | The suite has no newsletter. Provider still to be chosen |
 | Pages CMS for content (earlier decision above) | **Website tool in the suite** (`CONTENT_SOURCE=suite`), with Preview and Publish; Pages CMS until the switch | Tim wants no third-party editor and no friction for Tiernan: one login, a preview of her real site, history with restore. See DATA_CONTRACT.md §3 |
+| Preview = Cloudflare `preview` branch build (~2 min) | **Live preview server** (this repo with `LIVE_PREVIEW=true`, Node adapter, on Railway) shown beside the editor; pages and sections (content schema 2) | Tim wants a full editor: live preview while editing, every section editable, add pages and sections. Cloudflare's Astro adapter now targets Workers, not Pages, so the server runs on Railway next to the suite. See DATA_CONTRACT.md §4 |
 | Low-seats color `#9E2A4A`, marigold focus ring everywhere | `#86213F`; focus ring indigo on light sections | WCAG AA contrast |
 
 Still to do in the suite (separate session, needs push access there): DATA_CONTRACT.md §2.1–2.3,

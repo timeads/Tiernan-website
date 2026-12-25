@@ -1,0 +1,20 @@
+---
+import type { SectionOf } from '../../lib/types';
+import { paragraphs } from '../../lib/format';
+import { sectionAttrs, themeClasses } from '../../lib/render';
+
+interface Props {
+  section: SectionOf<'button'>;
+  buttonHref: string;
+}
+const { section: s, buttonHref } = Astro.props;
+---
+<section class:list={['block', 'cta', ...themeClasses(s.theme)]} {...sectionAttrs(s)} aria-label={s.heading ?? s.button.label}>
+  {(s.heading || s.body) && (
+    <div>
+      {s.heading && <h2>{s.heading}</h2>}
+      {s.body && <div class="copy">{paragraphs(s.body).map((p) => <p>{p}</p>)}</div>}
+    </div>
+  )}
+  <a class="btn" href={buttonHref}>{s.button.label}</a>
+</section>

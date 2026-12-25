@@ -1,24 +1,21 @@
 ---
+import type { NavItem } from '../lib/types';
+
 interface Props {
   tagline: string | null;
-  active: 'work' | 'classes' | 'about' | 'news' | null;
+  /** Header links (DATA_CONTRACT.md §4.2), from navItems() in lib/pages.ts. */
+  items: NavItem[];
+  active: string | null;
+  onHome: boolean;
 }
-const { tagline, active } = Astro.props;
-const onHome = /^\/(index(\.html)?)?$/.test(Astro.url.pathname);
-const base = onHome ? '' : '/';
-const items = [
-  { id: 'work', label: 'Work' },
-  { id: 'classes', label: 'Classes' },
-  { id: 'about', label: 'About' },
-  { id: 'news', label: 'Newsletter' },
-] as const;
+const { tagline, items, active, onHome } = Astro.props;
 ---
 <header class="bar on-dark">
   <a class="lbl home" href="/">{tagline || 'Home'}</a>
   <nav aria-label="Main">
     <ul>
       {items.map((i) => (
-        <li><a href={`${base}#${i.id}`} data-nav={i.id} class:list={{ 'is-active': active === i.id }}>{i.label}</a></li>
+        <li><a href={i.href} data-nav={i.key} class:list={{ 'is-active': active === i.key }} aria-current={active === i.key && i.key.startsWith('page:') ? 'page' : undefined}>{i.label}</a></li>
       ))}
     </ul>
   </nav>

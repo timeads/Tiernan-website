@@ -1,0 +1,10 @@
+---
+/** The <h1> of a page whose first section isn't a hero (DATA_CONTRACT.md §4.1). */
+interface Props {
+  title: string;
+}
+const { title } = Astro.props;
+---
+<header class="page-head on-dark theme-indigo">
+  <h1>{title}</h1>
+</header>

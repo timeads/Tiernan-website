@@ -4,8 +4,8 @@
  * Contract: docs/DATA_CONTRACT.md. Any error fails the build; an empty list is fine.
  */
 import { z } from 'astro/zod';
-import { endpoints, bookingWorkspace, useSampleClasses } from './config';
-import { classExtras, type ClassExtras } from './content';
+import { endpoints, bookingWorkspace, livePreview, useSampleClasses } from './config';
+import { getContent, type ClassExtras } from './content';
 import { isoDateET, statusFor } from './format';
 import type { UpcomingClass } from './types';
 
@@ -51,7 +51,7 @@ async function fetchSuiteClasses(): Promise<SuiteClass[]> {
 
 type ExtrasLookup = (serviceSlug: string, title: string) => ClassExtras | null;
 
-export function toUpcoming(rows: SuiteClass[], extrasFor: ExtrasLookup = classExtras, now = Date.now()): UpcomingClass[] {
+export function toUpcoming(rows: SuiteClass[], extrasFor: ExtrasLookup, now = Date.now()): UpcomingClass[] {
   const used = new Set<string>();
   return rows
     .map((r) => ({ r, startsAt: new Date(r.starts_at) }))
@@ -86,15 +86,19 @@ export function toUpcoming(rows: SuiteClass[], extrasFor: ExtrasLookup = classEx
     });
 }
 
+async function loadClasses(locals: App.Locals): Promise<UpcomingClass[]> {
+  if (useSampleClasses) {
+    const sample = await import('./sample-classes');
+    return toUpcoming(sample.sampleClasses, sample.sampleExtras);
+  }
+  const [rows, content] = await Promise.all([fetchSuiteClasses(), getContent(locals)]);
+  return toUpcoming(rows, (slug, title) => content.classExtras(slug, title));
+}
+
 let memo: Promise<UpcomingClass[]> | undefined;
 
-export function getUpcomingClasses(): Promise<UpcomingClass[]> {
-  memo ??= (async () => {
-    if (useSampleClasses) {
-      const sample = await import('./sample-classes');
-      return toUpcoming(sample.sampleClasses, sample.sampleExtras);
-    }
-    return toUpcoming(await fetchSuiteClasses());
-  })();
-  return memo;
+/** Coming classes: once per static build, or once per request on the live preview server. */
+export function getUpcomingClasses(locals: App.Locals): Promise<UpcomingClass[]> {
+  if (livePreview) return (locals.classes ??= loadClasses(locals));
+  return (memo ??= loadClasses(locals));
 }

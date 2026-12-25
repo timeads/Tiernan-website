@@ -1,0 +1,31 @@
+---
+import Photo from '../Photo.astro';
+import type { SectionOf } from '../../lib/types';
+import { sectionAttrs, themeClasses } from '../../lib/render';
+
+interface Props {
+  section: SectionOf<'gallery'>;
+}
+const { section: s } = Astro.props;
+const headingId = s.heading ? `${s.anchor ?? `g-${s.id}`}-h` : undefined;
+---
+<section
+  class:list={['block', 'gallery', ...themeClasses(s.theme)]}
+  {...sectionAttrs(s)}
+  aria-labelledby={headingId}
+  aria-label={headingId ? undefined : 'Photos'}
+>
+  {s.heading && <div class="head"><h2 id={headingId}>{s.heading}</h2></div>}
+  <ul class="gallery-grid">
+    {s.photos.map((p) => (
+      <li>
+        <figure>
+          <div class="frame">
+            <Photo image={p.image} width={1200} widths={[600, 900, 1200]} sizes="(max-width: 760px) calc(50vw - 27px), calc((100vw - 192px) / 3)" />
+          </div>
+          {p.caption && <figcaption class="lbl">{p.caption}</figcaption>}
+        </figure>
+      </li>
+    ))}
+  </ul>
+</section>

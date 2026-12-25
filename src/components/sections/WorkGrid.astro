@@ -1,20 +1,25 @@
 ---
-import Photo from './Photo.astro';
-import type { PortfolioItem } from '../lib/types';
-import { sizeText } from '../lib/format';
+import Photo from '../Photo.astro';
+import type { PortfolioItem, SectionOf } from '../../lib/types';
+import { sizeText } from '../../lib/format';
+import { SECTION_DEFAULTS } from '../../lib/pages';
+import { sectionAttrs, themeClasses } from '../../lib/render';
 
 interface Props {
+  section: SectionOf<'work'>;
+  /** The pieces to show, already chosen (see Sections.astro). */
   items: PortfolioItem[];
 }
-const { items } = Astro.props;
+const { section: s, items } = Astro.props;
 const years = [...new Set(items.map((i) => i.year).filter((y): y is number => y != null))].sort();
 const yearText = years.length === 0 ? '' : years.length === 1 ? `${years[0]}` : `${years[0]}–${years[years.length - 1]}`;
 const countText = [`${items.length} ${items.length === 1 ? 'piece' : 'pieces'}`, yearText].filter(Boolean).join(' · ');
+const headingId = `${s.anchor ?? 'work'}-h`;
 ---
-<section class="work on-bone" id="work" aria-labelledby="work-h">
+<section class:list={['work', ...themeClasses(s.theme)]} {...sectionAttrs(s)} aria-labelledby={headingId}>
   <div class="head">
-    <h2 id="work-h">Work</h2>
-    {items.length > 0 && <span class="lbl">{countText}</span>}
+    <h2 id={headingId}>{s.heading ?? SECTION_DEFAULTS.workHeading}</h2>
+    {s.showCount && items.length > 0 && <span class="lbl">{countText}</span>}
   </div>
   {items.length > 0 ? (
     <ul class="grid">

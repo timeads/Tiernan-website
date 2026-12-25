@@ -2,6 +2,14 @@
 export const classesUrl = document.body.dataset.classesUrl ?? '';
 export const live = Boolean(classesUrl);
 
+/** Site-wide words (DATA_CONTRACT.md §4.3), set on <body> at build time. */
+const words = document.body.dataset;
+export const labels = {
+  soldOut: words.labelSoldOut || 'Sold out',
+  book: words.labelBook || 'Book a seat',
+  waitlist: words.labelWaitlist || 'Join the waitlist',
+};
+
 const LOW_SEATS = 3;
 
 export type ClassStatus = 'open' | 'low' | 'sold_out' | 'closed' | 'past';

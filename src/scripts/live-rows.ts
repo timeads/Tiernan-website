@@ -1,5 +1,5 @@
 /** Home page: refresh seats on each class row from public-availability. */
-import { getAvailability, seatsText, type Availability } from './api';
+import { getAvailability, labels, seatsText, type Availability } from './api';
 
 function setButton(btn: HTMLAnchorElement, text: string, href: string, ghost: boolean, context: string) {
   btn.href = href;
@@ -17,15 +17,15 @@ function apply(row: HTMLElement, a: Availability) {
   const btn = row.querySelector<HTMLAnchorElement>('[data-book]');
   const { priceText = '', href = '#', context = '' } = row.dataset;
   row.dataset.status = a.status;
-  if (price) price.textContent = a.status === 'sold_out' ? 'Sold out' : priceText;
+  if (price) price.textContent = a.status === 'sold_out' ? labels.soldOut : priceText;
   if (seats) {
     seats.textContent = seatsText(a);
     seats.classList.toggle('low', a.status === 'low');
   }
   if (!btn) return;
-  if (a.status === 'sold_out') setButton(btn, 'Join the waitlist', `${href}#waitlist`, true, context);
+  if (a.status === 'sold_out') setButton(btn, labels.waitlist, `${href}#waitlist`, true, context);
   else if (a.status === 'closed' || a.status === 'past') setButton(btn, 'Details', href, true, context);
-  else setButton(btn, 'Book a seat', href, false, context);
+  else setButton(btn, labels.book, href, false, context);
 }
 
 export async function initLiveRows() {

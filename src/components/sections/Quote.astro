@@ -1,0 +1,21 @@
+---
+import type { SectionOf } from '../../lib/types';
+import { paragraphs } from '../../lib/format';
+import { sectionAttrs, themeClasses } from '../../lib/render';
+
+interface Props {
+  section: SectionOf<'quote'>;
+}
+const { section: s } = Astro.props;
+const lines = paragraphs(s.text);
+// Typographic quote marks, unless the words already have them.
+if (!/^["“‘'«]/.test(lines[0])) lines[0] = `“${lines[0]}`;
+const last = lines.length - 1;
+if (!/["”’'»]$/.test(lines[last])) lines[last] = `${lines[last]}”`;
+---
+<section class:list={['block', 'quote', ...themeClasses(s.theme)]} {...sectionAttrs(s)} aria-label="Quote">
+  <figure>
+    <blockquote>{lines.map((p) => <p>{p}</p>)}</blockquote>
+    {s.attribution && <figcaption class="lbl">— {s.attribution}</figcaption>}
+  </figure>
+</section>

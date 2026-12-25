@@ -2,7 +2,16 @@
  * Build-time configuration. Read once, validated loudly: a misconfigured
  * production build must fail rather than publish a broken or empty site.
  */
-const env = import.meta.env;
+// Each variable by name: reading import.meta.env as a whole object would make Astro build in
+// every private variable this file mentions, the draft token included.
+const env = {
+  PUBLIC_BOOKING_URL: import.meta.env.PUBLIC_BOOKING_URL,
+  PUBLIC_BOOKING_WORKSPACE: import.meta.env.PUBLIC_BOOKING_WORKSPACE,
+  PUBLIC_NEWSLETTER_ACTION: import.meta.env.PUBLIC_NEWSLETTER_ACTION,
+  PUBLIC_SITE_URL: import.meta.env.PUBLIC_SITE_URL,
+  USE_SAMPLE_CLASSES: import.meta.env.USE_SAMPLE_CLASSES,
+  CONTENT_SOURCE: import.meta.env.CONTENT_SOURCE,
+};
 
 export const TIMEZONE = 'America/New_York';
 export const LOW_SEATS = 3;
@@ -53,13 +62,44 @@ if (contentSource === 'suite' && !bookingUrl) {
  * Draft-read token for preview builds (§3.2). Set only in Cloudflare's Preview environment,
  * never PUBLIC_, so it is never sent to the browser; refused on a production build.
  */
-const previewToken = (process.env.SITE_PREVIEW_TOKEN ?? env.SITE_PREVIEW_TOKEN ?? '').trim();
+// process.env only: on the live preview server it is read at run time, never built in.
+const previewToken = (process.env.SITE_PREVIEW_TOKEN ?? '').trim();
 if (isProductionBuild && previewToken) {
   throw new Error('SITE_PREVIEW_TOKEN is set on a production build. It belongs in the Preview environment only.');
 }
 
 /** A preview build of unpublished content from the suite. */
 export const draftContent = contentSource === 'suite' && previewToken !== '';
+
+/**
+ * Live preview server (DATA_CONTRACT.md §4.5): `LIVE_PREVIEW=true` at build time makes a Node
+ * server (astro.config.mjs) that renders every page on request from the draft. Fixed when
+ * the server is built (`__LIVE_PREVIEW__`); the rest is read again when it starts.
+ */
+export const livePreview: boolean = __LIVE_PREVIEW__;
+if (livePreview) {
+  if (isProductionBuild) {
+    throw new Error('LIVE_PREVIEW is set on a production Cloudflare build. The live preview server runs on Railway only.');
+  }
+  if (contentSource !== 'suite') throw new Error('LIVE_PREVIEW needs CONTENT_SOURCE=suite (it shows the Website tool draft).');
+  if (!previewToken) throw new Error('LIVE_PREVIEW needs SITE_PREVIEW_TOKEN (the Website tool draft token).');
+}
+
+/**
+ * Who may show the live preview in a frame (CSP frame-ancestors), and the origins its
+ * click-to-edit messages go to: the suite's origin. `'self'` when unset.
+ */
+export const frameAncestors: string[] = (() => {
+  const raw = (process.env.FRAME_ANCESTORS ?? '').trim();
+  if (!raw) return ["'self'"];
+  const list = raw.split(/\s+/);
+  for (const item of list) {
+    if (item !== "'self'" && !/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(item)) {
+      throw new Error(`FRAME_ANCESTORS must be origins like https://app.example.com (space-separated) or 'self', got "${item}".`);
+    }
+  }
+  return list;
+})();
 
 /** Sample classes or draft content: noindex, booking forms off, a notice bar on every page. */
 export const previewMode = useSampleClasses || draftContent;

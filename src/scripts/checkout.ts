@@ -12,6 +12,7 @@ const ERRORS: Record<string, string> = {
   full: 'Not enough seats left for that. Choose fewer seats, or join the waitlist.',
   taken: 'Not enough seats left for that. Choose fewer seats, or join the waitlist.',
   gone: 'That date isn’t open for booking any more.',
+  closed: 'Online booking for this class has closed. Get in touch and we’ll see what we can do.',
   payments_off: 'Online booking isn’t open right now. Please email to book a seat.',
   failed: 'Something went wrong opening checkout. Please try again.',
 };

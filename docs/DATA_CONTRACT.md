@@ -112,7 +112,8 @@ the customer's manage-booking page. **Keep that as it is.**
 
 - Use `{return_to}?notice=cancelled` as Stripe's `cancel_url`.
 - Redirect errors to `{return_to}?error=<reason>`, where the reason is one of `details`,
-  `phone`, `gone`, `full`, `taken`, `payments_off` or `failed`.
+  `phone`, `gone`, `full`, `taken`, `payments_off`, `closed` (inside the workspace's online
+  booking cut-off; the feed sends `bookings_closed: true` for such a date) or `failed`.
 - Optional: show a "Back to {site}" link on the manage-booking page.
 
 Ignore `return_to` when its origin isn't allowed. Without it, behavior stays exactly as today.

@@ -7,6 +7,7 @@
 const env = {
   PUBLIC_BOOKING_URL: import.meta.env.PUBLIC_BOOKING_URL,
   PUBLIC_BOOKING_WORKSPACE: import.meta.env.PUBLIC_BOOKING_WORKSPACE,
+  PUBLIC_NEWSLETTER: import.meta.env.PUBLIC_NEWSLETTER,
   PUBLIC_NEWSLETTER_ACTION: import.meta.env.PUBLIC_NEWSLETTER_ACTION,
   PUBLIC_SITE_URL: import.meta.env.PUBLIC_SITE_URL,
   USE_SAMPLE_CLASSES: import.meta.env.USE_SAMPLE_CLASSES,
@@ -21,6 +22,14 @@ export const MAX_SEATS_PER_BOOKING = 4;
 export const bookingUrl = env.PUBLIC_BOOKING_URL?.replace(/\/+$/, '') || '';
 export const bookingWorkspace = env.PUBLIC_BOOKING_WORKSPACE || 'tiernan-alexander';
 export const newsletterAction = env.PUBLIC_NEWSLETTER_ACTION || '';
+/**
+ * PUBLIC_NEWSLETTER=suite: the sign-up form posts to the suite's list (DATA_CONTRACT.md
+ * "Newsletter"), and the booking form says bookers join it. Set it once her sending domain is
+ * verified and "Add people who book to my list" is on: until then the suite answers "failed".
+ */
+export const newsletterSuite = env.PUBLIC_NEWSLETTER === 'suite' && Boolean(bookingUrl);
+export const subscribeUrl = newsletterSuite ? `${bookingUrl}/api/site/subscribe` : '';
+export const siteUrl = env.PUBLIC_SITE_URL?.replace(/\/+$/, '') || '';
 
 const sampleFlag = (env.USE_SAMPLE_CLASSES ?? process.env.USE_SAMPLE_CLASSES) === 'true';
 

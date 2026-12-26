@@ -41,7 +41,7 @@ tiernanalexander.com. www.tiernanalexander.com redirects there (a 301 Redirect R
 | Build command | `npm run build` |
 | Output directory | `dist` |
 | Production branch | `main` |
-| Production env vars | `NODE_VERSION=22`, `PUBLIC_SITE_URL=https://tiernanalexander.com`, `PUBLIC_BOOKING_URL` (the suite's origin), `PUBLIC_BOOKING_WORKSPACE=tiernan-alexander`, optionally `PUBLIC_NEWSLETTER_ACTION` and `PUBLIC_NEWSLETTER_FIELD` |
+| Production env vars | `NODE_VERSION=22`, `PUBLIC_SITE_URL=https://tiernanalexander.com`, `PUBLIC_BOOKING_URL` (the suite's origin), `PUBLIC_BOOKING_WORKSPACE=tiernan-alexander`, optionally `PUBLIC_NEWSLETTER=suite` (sign-ups to her list in the suite, once her sending domain is verified: DATA_CONTRACT.md "Newsletter"), or `PUBLIC_NEWSLETTER_ACTION` and `PUBLIC_NEWSLETTER_FIELD` for a hosted provider |
 | Preview env vars | `NODE_VERSION=22`, `USE_SAMPLE_CLASSES=true` (sample classes, noindex, booking off) |
 
 The domain is registered at Squarespace with Cloudflare's nameservers. Mail to
@@ -151,7 +151,7 @@ What it does differently from the static site:
    | `SITE_PREVIEW_TOKEN` | the draft token from the Website tool's settings (read when the server runs; never built in) |
    | `FRAME_ANCESTORS` | the suite's origin (space-separate several); without it only the server itself may frame the pages |
    | `PUBLIC_SITE_URL` | optional: `https://tiernanalexander.com`, for canonical links |
-   | `PUBLIC_NEWSLETTER_ACTION`, `PUBLIC_NEWSLETTER_FIELD` | optional, as on Cloudflare |
+   | `PUBLIC_NEWSLETTER`, `PUBLIC_NEWSLETTER_ACTION`, `PUBLIC_NEWSLETTER_FIELD` | optional, as on Cloudflare |
 
    `LIVE_PREVIEW` is set by the npm scripts; `PORT` is set by Railway, and `HOST` defaults to
    `0.0.0.0`.

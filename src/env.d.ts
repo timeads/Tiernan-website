@@ -15,6 +15,8 @@ interface ImportMetaEnv {
   /** Tiernan's workspace slug in the suite. */
   readonly PUBLIC_BOOKING_WORKSPACE?: string;
   readonly PUBLIC_SITE_URL?: string;
+  /** `suite`: sign-ups go to her list in the suite (DATA_CONTRACT.md "Newsletter"). */
+  readonly PUBLIC_NEWSLETTER?: string;
   /** Form POST URL of the newsletter provider (optional). */
   readonly PUBLIC_NEWSLETTER_ACTION?: string;
   /** Name of the email field the provider expects (default "email"). */

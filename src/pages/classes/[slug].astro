@@ -6,7 +6,7 @@ import { getContent } from '../../lib/content';
 import { getUpcomingClasses } from '../../lib/classes';
 import { CLASSES_PAGE, classesHref as classesLink } from '../../lib/pages';
 import { longDate, timeRange, price, seatsLabel, paragraphs, dayNumber, monthYear, weekdayShort } from '../../lib/format';
-import { MAX_SEATS_PER_BOOKING, bookingWorkspace, endpoints, liveEnabled, livePreview } from '../../lib/config';
+import { MAX_SEATS_PER_BOOKING, bookingWorkspace, endpoints, liveEnabled, livePreview, newsletterSuite } from '../../lib/config';
 import { ogImageUrl, eventLd } from '../../lib/seo';
 import type { UpcomingClass } from '../../lib/types';
 
@@ -142,6 +142,7 @@ const description = `${shortWhen}, ${timeRange(c.startsAt, c.endsAt)} ET · ${pr
         <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" type="text" tabindex="-1" autocomplete="off" /></label></div>
         <button class="btn" type="submit">{labels.bookButton}</button>
         <p class="note">Up to {MAX_SEATS_PER_BOOKING} seats per booking. You’ll pay on the next page, through Stripe. Your confirmation email has the address and details.</p>
+        {newsletterSuite && <p class="note">We’ll also send you occasional news. Unsubscribe any time.</p>}
       </form>
 
       <form data-waitlist-form id="waitlist" method="post" action={liveEnabled ? endpoints.waitlist : undefined} hidden={!soldOut}>

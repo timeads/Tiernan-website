@@ -28,12 +28,27 @@ function apply(row: HTMLElement, a: Availability) {
   else setButton(btn, labels.book, href, false, context);
 }
 
+/** A class in the month calendar (components/ClassCalendar.astro): its status word and link. */
+function applyCalendar(link: HTMLAnchorElement, a: Availability) {
+  const { href = '#' } = link.dataset;
+  link.dataset.status = a.status;
+  link.href = a.status === 'sold_out' ? `${href}#waitlist` : href;
+  const word = a.status === 'sold_out' ? 'sold out' : a.status === 'closed' || a.status === 'past' ? 'booking closed' : '';
+  const status = link.querySelector<HTMLElement>('[data-cal-status]');
+  if (status) status.textContent = word ? ` · ${word}` : '';
+}
+
 export async function initLiveRows() {
   const rows = document.querySelectorAll<HTMLElement>('.class[data-session-id], .cdate[data-session-id]');
-  if (!rows.length) return;
+  const events = document.querySelectorAll<HTMLAnchorElement>('.cal-ev[data-session-id]');
+  if (!rows.length && !events.length) return;
   const map = await getAvailability();
   rows.forEach((row) => {
     const a = map.get(row.dataset.sessionId!);
     if (a) apply(row, a);
+  });
+  events.forEach((link) => {
+    const a = map.get(link.dataset.sessionId!);
+    if (a) applyCalendar(link, a);
   });
 }

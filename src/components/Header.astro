@@ -3,6 +3,8 @@ import MenuBar from './MenuBar.astro';
 import type { NavItem, ResolvedMenuItem } from '../lib/types';
 
 interface Props {
+  /** Her name: the home link at the top left of every page. */
+  name: string;
   tagline: string | null;
   /** Header links (DATA_CONTRACT.md §4.2), from navItems() in lib/pages.ts. */
   items: NavItem[];
@@ -11,13 +13,13 @@ interface Props {
   /** The menu she arranged herself (§4.6), from resolveMenu(); it replaces `items`. null = the automatic header. */
   menu?: ResolvedMenuItem[] | null;
 }
-const { tagline, items, active, onHome, menu = null } = Astro.props;
+const { name, tagline, items, active, onHome, menu = null } = Astro.props;
 ---
 {menu ? (
-  <MenuBar tagline={tagline} menu={menu} onHome={onHome} />
+  <MenuBar name={name} tagline={tagline} menu={menu} onHome={onHome} />
 ) : (
 <header class="bar on-dark">
-  <a class="lbl home" href="/">{tagline || 'Home'}</a>
+  {onHome ? <span class="home" aria-hidden="true"></span> : <a class="home" href="/"><span class="home-name">{name}</span>{tagline && <span class="lbl home-tag">{tagline}</span>}</a>}
   <nav aria-label="Main">
     <ul>
       {items.map((i) => (

@@ -1,6 +1,7 @@
 ---
 import ClassRow from '../ClassRow.astro';
 import ClassCard from '../ClassCard.astro';
+import ClassCalendar from '../ClassCalendar.astro';
 import type { Labels, SectionOf, UpcomingClass } from '../../lib/types';
 import { paragraphs } from '../../lib/format';
 import { SECTION_DEFAULTS } from '../../lib/pages';
@@ -37,6 +38,9 @@ if (s.layout === 'cards') {
 const shown = s.layout === 'rows' ? rows : types.flat();
 const onEventbrite = shown.some((c) => c.eventbriteUrl);
 const headingId = `${s.anchor ?? 'classes'}-h`;
+// A section that shows every date (no limit) can also show them as a month calendar.
+const calendar = !s.limit && shown.length > 0;
+const viewId = s.anchor ?? 'classes';
 // Cards sit on bone, or on marigold when the section itself is bone.
 const cardTheme = s.theme === 'bone' ? 'marigold' : 'bone';
 ---
@@ -45,8 +49,14 @@ const cardTheme = s.theme === 'bone' ? 'marigold' : 'bone';
     <h2 id={headingId}>{s.heading ?? SECTION_DEFAULTS.classesHeading}</h2>
     {onEventbrite && <span class="lbl">{labels.eventbriteNote}</span>}
   </div>
+  {calendar && (
+    <div class="view-switch" role="group" aria-label="Show classes as" data-view-switch hidden>
+      <button type="button" aria-pressed="true" data-view="list" aria-controls={`${viewId}-list`}>List</button>
+      <button type="button" aria-pressed="false" data-view="calendar" aria-controls={`${viewId}-cal`}>Calendar</button>
+    </div>
+  )}
   {shown.length > 0 ? (
-    s.layout === 'cards' ? (
+    <div id={`${viewId}-list`} data-class-view-list>{s.layout === 'cards' ? (
       <ul class:list={['cc-list', { one: types.length === 1 }]}>
         {types.map((dates, i) => <ClassCard dates={dates} labels={labels} theme={cardTheme} wide={types.length === 1} eager={i < 2} />)}
       </ul>
@@ -54,7 +64,7 @@ const cardTheme = s.theme === 'bone' ? 'marigold' : 'bone';
       <ul class="class-list">
         {rows.map((c) => <ClassRow c={c} labels={labels} />)}
       </ul>
-    )
+    )}</div>
   ) : s.emptyText ? (
     <div class="empty">{paragraphs(s.emptyText).map((p) => <p>{p}</p>)}</div>
   ) : newsletterHref ? (
@@ -62,6 +72,7 @@ const cardTheme = s.theme === 'bone' ? 'marigold' : 'bone';
   ) : (
     <p class="empty">No classes on the calendar right now.</p>
   )}
+  {calendar && <ClassCalendar classes={shown} id={viewId} />}
   {s.button && buttonHref && (
     <p class="more"><a class="btn" href={buttonHref}>{s.button.label}</a></p>
   )}

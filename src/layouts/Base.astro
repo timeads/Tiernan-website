@@ -105,7 +105,7 @@ const menu = content.menu ? resolveMenu(content.menu, content.pages, here) : nul
           : 'Sample classes for testing. Booking is switched off.'}
       </p>
     )}
-    <Header tagline={settings.tagline} items={nav} active={active} onHome={onHome} menu={menu} />
+    <Header name={settings.displayName} tagline={settings.tagline} items={nav} active={active} onHome={onHome} menu={menu} />
     <main id="main">
       <slot />
     </main>

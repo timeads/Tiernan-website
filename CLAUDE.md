@@ -44,8 +44,10 @@ Astro static site for ceramic artist Tiernan Alexander: portfolio + class bookin
 - `src/components/sections/` one component per section type · `Sections.astro` lays a page's
   sections out (§4.1 rules) · `PageView.astro` a content page · `Photo.astro` wraps `<Picture>`
   (AVIF/WebP; plain `<img>` on the live preview)
-- `src/pages/[slug].astro` pages other than home · `src/middleware.ts` live-preview headers
-- `src/scripts/` client JS: `api.ts` (live seats), `live-rows.ts` (class rows),
+- `src/pages/[slug].astro` pages other than home · `src/pages/[slug]/[category].astro` work
+  category pages (§4.7) · `src/middleware.ts` live-preview headers
+- `src/components/ClassCard.astro` one class type as a card (classes `layout: "cards"`, §4.7)
+- `src/scripts/` client JS: `api.ts` (live seats), `live-rows.ts` (class rows and card dates),
   `checkout.ts` (class page forms), `newsletter.ts`, `live-preview.ts` (editor messages)
 - `src/styles/global.css` tokens, all section styles and the three section themes
 

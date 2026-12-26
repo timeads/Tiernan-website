@@ -219,7 +219,7 @@ Every build also writes `/content-export.json`: today's content in the §3.1 sha
 photo as its full-size URL on the live site. The suite's Website tool offers "Import from my
 site" once, which copies text and photos from it into the draft.
 
-## 4. Pages, sections and live preview (content schema 2): **live since Dec 2026**; §4.6 menu: **site side built; suite side in progress**
+## 4. Pages, sections and live preview (content schema 2): **live since Dec 2026**; §4.6 menu and §4.7 Classes page and Work portfolio: **site side built; suite side in progress**
 
 Brief for the suite side: docs/WEBSITE_V2_BRIEF.md. Schema 2 adds to §3, it removes nothing:
 a response without `pages` is schema 1 and the site lays the home page out as before (§4.4).
@@ -399,7 +399,7 @@ The site:
 - With a `menu`, page `in_nav` and section `nav_label` no longer drive the header. They still
   give sections their default anchors.
 
-### 4.7 A Classes page and a Work portfolio (**planned**)
+### 4.7 A Classes page and a Work portfolio (**site side built; suite side in progress**)
 
 Classes and work can each have a page of their own, with a short version on the home page
 linking to it. Everything here adds to §4.1; a response without these fields renders as before.

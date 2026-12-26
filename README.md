@@ -87,6 +87,25 @@ keyboard focus or a click on the small toggle, and without JavaScript on hover/f
 the menu folds into one "Menu" disclosure. A menu that breaks the §4.6 rules fails the build,
 naming the item.
 
+### Classes page and Work portfolio
+
+Also with the suite's content (docs/DATA_CONTRACT.md §4.7), classes and work can each have a
+page of their own, with a short version on the home page linking to it:
+
+- A page with the address `classes` is served at `/classes`, beside the class pages
+  (`/classes/<slug>`); Button and menu links to `/classes`, the hero's and the class pages'
+  "All classes" go to it. Without one they go to the classes section, as before.
+- A classes section can show `cards` (one per class type: its photos, words, price, and every
+  coming date with live seats and a Book link; `src/components/ClassCard.astro`) instead of
+  rows, a `limit` and a button under the list. Class extras can have up to 12 more photos;
+  they show on the cards and in a row on the class page.
+- Pieces can be in categories. A work section can show one category, a `limit` and a button.
+  One work section (not on home, not on the classes page) can show the categories as links;
+  the site then builds `/<page>/<category>` for each category with visible pieces
+  (`src/pages/[slug]/[category].astro`), with its own title and the category's words.
+- Rules it can't show (two classes sections on a page, category links on home or twice, an
+  unknown category, a limit out of range, …) fail the build with a message naming them.
+
 Every build writes `/site-version.json` (which content it shows) and `/content-export.json`.
 Preview builds (any non-main branch with the Preview environment) show the draft, a "Preview:
 not published yet" bar, noindex and no booking.

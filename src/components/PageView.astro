@@ -39,6 +39,8 @@ const active = home ? (page.sections.find((s) => s.type === 'work' && s.navLabel
 {hasClasses && (
   <script>
     import { initLiveRows } from '../scripts/live-rows';
+    import { initClassCalendars } from '../scripts/class-calendar';
+    initClassCalendars();
     initLiveRows();
   </script>
 )}

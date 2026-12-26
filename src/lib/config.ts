@@ -16,7 +16,8 @@ const env = {
 
 export const TIMEZONE = 'America/New_York';
 export const LOW_SEATS = 3;
-export const MAX_SEATS_PER_BOOKING = 4;
+/** The suite's own limit per booking (/api/book/reserve refuses more than 10). */
+export const MAX_SEATS_PER_BOOKING = 10;
 
 /** Maker Business Suite: classes, seats, checkout and waitlist. */
 export const bookingUrl = env.PUBLIC_BOOKING_URL?.replace(/\/+$/, '') || '';

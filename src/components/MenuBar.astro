@@ -11,17 +11,19 @@
 import type { ResolvedMenuItem } from '../lib/types';
 
 interface Props {
+  /** Her name: the home link at the top left of every page. */
+  name: string;
   tagline: string | null;
   menu: ResolvedMenuItem[];
   onHome: boolean;
 }
-const { tagline, menu, onHome } = Astro.props;
+const { name, tagline, menu, onHome } = Astro.props;
 const marked = (i: ResolvedMenuItem) => i.current || i.childCurrent;
 // On home, items for home sections turn pink as their section scrolls into view.
 const spy = onHome && menu.some((i) => [i, ...i.children].some((x) => x.key && !x.key.startsWith('page:')));
 ---
 <header class="bar on-dark has-menu">
-  <a class="lbl home" href="/">{tagline || 'Home'}</a>
+  {onHome ? <span class="home" aria-hidden="true"></span> : <a class="home" href="/"><span class="home-name">{name}</span>{tagline && <span class="lbl home-tag">{tagline}</span>}</a>}
   <nav aria-label="Main" class="menu" data-menu data-spy={spy ? '' : undefined}>
     <ul class="menu-row">
       {menu.map((i, n) => i.children.length === 0 ? (

@@ -1,0 +1,117 @@
+---
+/**
+ * The classes as a month calendar: the other view of a classes section that shows every date
+ * (no `limit`). Built at build time, one month per `.cal-month`, from the month of the first
+ * date to the month of the last; scripts/class-calendar.ts shows one month at a time and the
+ * List / Calendar switch. Hidden without JS, so the list stays the page's no-JS view. Days run
+ * Sunday to Saturday in ET. Each class is a link to its page, live-updated like a class row.
+ */
+import type { UpcomingClass } from '../lib/types';
+import { clock, isoDateET, longDate } from '../lib/format';
+
+interface Props {
+  classes: UpcomingClass[];
+  /** For ids: one calendar per section. */
+  id: string;
+}
+const { classes, id } = Astro.props;
+
+const byDay = new Map<string, UpcomingClass[]>();
+for (const c of classes) {
+  const day = isoDateET(c.startsAt);
+  const list = byDay.get(day);
+  if (list) list.push(c);
+  else byDay.set(day, [c]);
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const WEEKDAYS = [
+  ['Sun', 'Sunday'], ['Mon', 'Monday'], ['Tue', 'Tuesday'], ['Wed', 'Wednesday'],
+  ['Thu', 'Thursday'], ['Fri', 'Friday'], ['Sat', 'Saturday'],
+];
+const pad = (n: number) => String(n).padStart(2, '0');
+
+interface Cell { day: number; iso: string; items: UpcomingClass[] }
+interface Month { key: string; name: string; weeks: (Cell | null)[][]; count: number }
+
+const months: Month[] = [];
+const days = [...byDay.keys()].sort();
+if (days.length) {
+  let [y, m] = days[0].split('-').map(Number);
+  const [lastY, lastM] = days[days.length - 1].split('-').map(Number);
+  while (y < lastY || (y === lastY && m <= lastM)) {
+    const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+    const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const cells: (Cell | null)[] = Array.from({ length: lead }, () => null);
+    let count = 0;
+    for (let d = 1; d <= length; d++) {
+      const iso = `${y}-${pad(m)}-${pad(d)}`;
+      const items = byDay.get(iso) ?? [];
+      count += items.length;
+      cells.push({ day: d, iso, items });
+    }
+    while (cells.length % 7) cells.push(null);
+    const weeks: (Cell | null)[][] = [];
+    for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+    months.push({ key: `${y}-${pad(m)}`, name: `${MONTHS[m - 1]} ${y}`, weeks, count });
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+}
+const statusWord = (c: UpcomingClass) =>
+  c.status === 'sold_out' ? 'sold out' : c.status === 'closed' || c.status === 'past' ? 'booking closed' : '';
+---
+{months.length > 0 && (
+  <div class="cal" id={`${id}-cal`} data-class-calendar hidden>
+    {months.map((month, i) => (
+      <div class="cal-month" data-month={month.key} hidden={i > 0}>
+        <div class="cal-head">
+          <button type="button" class="cal-nav" data-cal-prev disabled={i === 0} aria-label="Previous month">‹</button>
+          <h3 aria-live="polite">{month.name}</h3>
+          <button type="button" class="cal-nav" data-cal-next disabled={i === months.length - 1} aria-label="Next month">›</button>
+        </div>
+        <table class="cal-grid">
+          <caption class="sr-only">{month.name}: {month.count} {month.count === 1 ? 'class' : 'classes'}</caption>
+          <thead>
+            <tr>{WEEKDAYS.map(([short, long]) => <th scope="col" class="lbl"><abbr title={long}>{short}</abbr></th>)}</tr>
+          </thead>
+          <tbody>
+            {month.weeks.map((week) => (
+              <tr>
+                {week.map((cell) =>
+                  cell ? (
+                    <td class:list={{ has: cell.items.length > 0 }} data-day={cell.iso}>
+                      <span class="cal-d" aria-hidden={cell.items.length > 0 ? 'true' : undefined}>{cell.day}</span>
+                      {cell.items.length > 0 && (
+                        <ul>
+                          {cell.items.map((c) => (
+                            <li>
+                              <a
+                                class="cal-ev"
+                                href={c.status === 'sold_out' ? `/classes/${c.slug}#waitlist` : `/classes/${c.slug}`}
+                                data-session-id={c.sessionId}
+                                data-status={c.status}
+                                data-href={`/classes/${c.slug}`}
+                              >
+                                <span class="cal-t">{clock(c.startsAt)}</span>
+                                <span class="cal-n">{c.title}</span>
+                                <span class="sr-only">, {longDate(c.startsAt)}</span>
+                                <span class="cal-s" data-cal-status>{statusWord(c) && ` · ${statusWord(c)}`}</span>
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
+                  ) : (
+                    <td class="out" aria-hidden="true"></td>
+                  ),
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ))}
+  </div>
+)}

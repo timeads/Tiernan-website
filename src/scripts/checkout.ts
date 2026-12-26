@@ -5,7 +5,8 @@
  */
 import { getAvailability, getJoinsList, labels, live, seatsText, type Availability } from './api';
 
-const MAX = 4;
+/** lib/config.ts MAX_SEATS_PER_BOOKING: the suite refuses more than 10 seats a booking. */
+const MAX = 10;
 
 const ERRORS: Record<string, string> = {
   details: 'Check your name and email, then try again.',

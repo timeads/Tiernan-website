@@ -50,6 +50,7 @@ sold-out dates, and has no price, service slug or description.
 ```json
 {
   "found": true,
+  "joins_list": false,   // optional (suite PR #22): bookings made here join her email list
   "classes": [
     {
       "session_id": "uuid",
@@ -489,9 +490,10 @@ The form posts to `POST {PUBLIC_BOOKING_URL}/api/site/subscribe` with `workspace
   if the request is blocked the form posts the plain way.
 - The suite answers `failed` until her sending domain is verified and her postal address is set,
   so set `PUBLIC_NEWSLETTER=suite` only after that.
-- With it set, the class page's booking form also says "We’ll also send you occasional news.
-  Unsubscribe any time.", because confirmed bookings join her list while "Add people who book
-  to my list" is on. Turn that on in the suite first.
+- The booking form's notice ("We’ll also send you occasional news. Unsubscribe any time.")
+  doesn't depend on this: it follows `joins_list` in `GET /api/book/classes` (top-level boolean,
+  true exactly while "Add people who book to my list" is on). Rendered at build and updated live
+  in the browser; absent = false.
 
 **A hosted provider** (`PUBLIC_NEWSLETTER_ACTION`, used when `PUBLIC_NEWSLETTER` isn't `suite`):
 the form posts to the provider's form URL (Buttondown, Kit, Mailchimp and similar), the email

@@ -24,8 +24,7 @@ export const bookingWorkspace = env.PUBLIC_BOOKING_WORKSPACE || 'tiernan-alexand
 export const newsletterAction = env.PUBLIC_NEWSLETTER_ACTION || '';
 /**
  * PUBLIC_NEWSLETTER=suite: the sign-up form posts to the suite's list (DATA_CONTRACT.md
- * "Newsletter"), and the booking form says bookers join it. Set it once her sending domain is
- * verified and "Add people who book to my list" is on: until then the suite answers "failed".
+ * "Newsletter"). Set it once her sending domain is verified: until then the suite answers "failed".
  */
 export const newsletterSuite = env.PUBLIC_NEWSLETTER === 'suite' && Boolean(bookingUrl);
 export const subscribeUrl = newsletterSuite ? `${bookingUrl}/api/site/subscribe` : '';

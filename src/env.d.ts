@@ -5,7 +5,7 @@ declare namespace App {
   interface Locals {
     /** Live preview: this request's content and classes, read once per request. */
     content?: Promise<import('./lib/content').Content>;
-    classes?: Promise<import('./lib/types').UpcomingClass[]>;
+    classes?: Promise<import('./lib/classes').ClassFeed>;
   }
 }
 

@@ -219,7 +219,7 @@ Every build also writes `/content-export.json`: today's content in the §3.1 sha
 photo as its full-size URL on the live site. The suite's Website tool offers "Import from my
 site" once, which copies text and photos from it into the draft.
 
-## 4. Pages, sections and live preview (content schema 2): **site side built; suite side in progress**
+## 4. Pages, sections and live preview (content schema 2): **live since Dec 2026**; §4.6 menu **planned**
 
 Brief for the suite side: docs/WEBSITE_V2_BRIEF.md. Schema 2 adds to §3, it removes nothing:
 a response without `pages` is schema 1 and the site lays the home page out as before (§4.4).
@@ -301,7 +301,7 @@ Layout rules the site applies (the suite's preview shows them as the site does):
 ### 4.2 Header
 
 Home page: every home section with a `nav_label`, in page order, linking to `/#<anchor>`.
-Then every other page with `in_nav`, linking to `/<slug>`. A schema-1 site shows Work, Classes,
+Then every other page with `in_nav`, linking to `/<slug>`. A `menu` (§4.6) replaces all of this. A schema-1 site shows Work, Classes,
 About, Newsletter as today; once it moves to schema 2 the header follows page order (Classes,
 Work, About, Newsletter for the §4.4 page), which is accepted.
 
@@ -354,6 +354,45 @@ The editor shows the real site beside the fields, without a build:
   `preview` branch and Preview hook stay as a fallback but are no longer needed.
 
 ---
+
+### 4.6 Menu: the header she arranges herself (**planned**)
+
+An optional `menu` in the response (published and draft) replaces the automatic header of
+§4.2. `null` or absent means the automatic header, as today.
+
+```jsonc
+"menu": [
+  { "id": "uuid", "label": "Classes", "link": "/#classes", "children": [] },
+  { "id": "uuid", "label": "About",   "link": null,        // a heading that only opens its submenu
+    "children": [
+      { "id": "uuid", "label": "Her story", "link": "/#about" },
+      { "id": "uuid", "label": "Press",     "link": "/press" }
+    ] },
+  { "id": "uuid", "label": "Shop", "link": "https://…", "children": [] }
+]
+```
+
+Rules (the suite refuses anything else on save, and the site's build fails on it):
+- Two levels only: top-level items and their submenu items. A submenu item has no `children`.
+- `label`: 1–30 characters, plain text. `id`: the item's uuid, unique in the menu.
+- `link`: the Button link rules (§4.1). It may be `null` only on a top-level item with at least
+  one submenu item; such an item opens its submenu and goes nowhere itself.
+- At most 8 top-level items, 10 submenu items under one item, 40 items in all. An empty
+  array is the same as `null`.
+- Order is the array order, top to bottom / left to right.
+- Hidden or unfinished items don't exist: the suite leaves them out of both answers, as with
+  sections.
+
+The site:
+- Desktop: top-level items in a row. An item with a submenu opens it on hover, on keyboard
+  focus and on click or tap (`aria-expanded`, Escape closes). An item with both a link and a
+  submenu shows the link plus a separate small toggle for the submenu.
+- Phones: the header may fold into one "Menu" disclosure; submenus show indented under their item.
+- Every link is reachable without JavaScript (a `<details>` or CSS focus fallback).
+- An `https:` link to another site opens in the same tab with `rel="noopener"`.
+- The current page's item, or the home section scrolled into view, is marked as now.
+- With a `menu`, page `in_nav` and section `nav_label` no longer drive the header. They still
+  give sections their default anchors.
 
 ## Newsletter
 

@@ -79,6 +79,7 @@ export function sampleExtras(serviceSlug: string, title: string): ClassExtras | 
   if (!e) return null;
   return {
     image: image(`/src/assets/uploads/${e.photo}`, `${title}, class at the studio`, 'sample classes'),
+    photos: [],
     summary: e.summary,
     whatsIncluded: e.included,
     whatToBring: e.bring,

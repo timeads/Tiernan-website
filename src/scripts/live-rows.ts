@@ -1,4 +1,4 @@
-/** Home page: refresh seats on each class row from public-availability. */
+/** Classes sections: refresh seats on each class row, and each date on a class card (§4.7), from the suite. */
 import { getAvailability, labels, seatsText, type Availability } from './api';
 
 function setButton(btn: HTMLAnchorElement, text: string, href: string, ghost: boolean, context: string) {
@@ -29,7 +29,7 @@ function apply(row: HTMLElement, a: Availability) {
 }
 
 export async function initLiveRows() {
-  const rows = document.querySelectorAll<HTMLElement>('.class[data-session-id]');
+  const rows = document.querySelectorAll<HTMLElement>('.class[data-session-id], .cdate[data-session-id]');
   if (!rows.length) return;
   const map = await getAvailability();
   rows.forEach((row) => {

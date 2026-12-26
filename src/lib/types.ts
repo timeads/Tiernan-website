@@ -37,6 +37,17 @@ export interface PortfolioItem {
   materials: string | null;
   hero: boolean;
   image: ImageRef;
+  /** Ids of the categories it is in (§4.7); empty for the CMS files. */
+  categoryIds: string[];
+}
+
+/** A work category (`piece_categories`, DATA_CONTRACT.md §4.7). */
+export interface PieceCategory {
+  id: string;
+  /** Its address under the page with the category links: /<page slug>/<slug>. */
+  slug: string;
+  name: string;
+  description: string | null;
 }
 
 /** Derived from seats_left, bookings_closed and the start time; same rules on the site and in the browser. */
@@ -62,6 +73,8 @@ export interface UpcomingClass {
   seatsLeft: number;
   status: ClassStatus;
   image: ImageRef | null;
+  /** More photos of the class (class extras `photos`, §4.7), after `image`. */
+  photos: ImageRef[];
   eventbriteUrl: string | null;
 }
 
@@ -73,7 +86,7 @@ export type Theme = 'indigo' | 'marigold' | 'bone';
 
 export interface ButtonLink {
   label: string;
-  /** As sent: https://…, mailto:…, /, /<slug>, #<anchor>, /<slug>#<anchor>, /#<anchor> or /classes. */
+  /** As sent: https://…, mailto:…, /, /<slug>, #<anchor>, /<slug>#<anchor>, /#<anchor>, /classes or /<slug>/<category slug>. */
   link: string;
 }
 
@@ -105,8 +118,32 @@ export type Section = SectionBase &
         /** The piece shown, so an automatic work grid on the same page can leave it out. */
         pieceId: string | null;
       }
-    | { type: 'classes'; heading: string | null; emptyText: string | null }
-    | { type: 'work'; heading: string | null; items: PortfolioItem[] | null; showCount: boolean }
+    | {
+        type: 'classes';
+        heading: string | null;
+        emptyText: string | null;
+        /** §4.7: `rows`, one row per date (as always), or `cards`, one card per class type. */
+        layout: 'rows' | 'cards';
+        /** Rows: how many dates. Cards: how many class types. null = all. */
+        limit: number | null;
+        /** Shown under the list. */
+        button: ButtonLink | null;
+      }
+    | {
+        type: 'work';
+        heading: string | null;
+        /** From `piece_ids`; null = every visible piece (less the hero's). */
+        items: PortfolioItem[] | null;
+        showCount: boolean;
+        /** §4.7: only pieces in this category (null when `piece_ids` is set). */
+        categoryId: string | null;
+        /** How many pieces, after the above. null = all. */
+        limit: number | null;
+        /** Category links above the grid, and a page per category. */
+        showFilter: boolean;
+        /** Shown under the grid. */
+        button: ButtonLink | null;
+      }
     | { type: 'about'; heading: string | null; body: string | null; image: ImageRef | null }
     | { type: 'newsletter'; heading: string | null; body: string | null; buttonLabel: string | null }
     | { type: 'text'; heading: string | null; body: string }

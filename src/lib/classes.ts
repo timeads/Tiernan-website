@@ -81,6 +81,7 @@ export function toUpcoming(rows: SuiteClass[], extrasFor: ExtrasLookup, now = Da
         seatsLeft,
         status: statusFor(seatsLeft, startsAt, Boolean(r.bookings_closed)),
         image: extra?.image ?? null,
+        photos: extra?.photos ?? [],
         eventbriteUrl: r.eventbrite_url ?? null,
       };
     });

@@ -6,7 +6,7 @@
  */
 import { z } from 'astro/zod';
 import type {
-  ButtonLink, Labels, MenuItem, NavItem, Page, PortfolioItem, ResolvedMenuItem, Section, SectionType, Theme,
+  ButtonLink, Labels, MenuItem, NavItem, Page, PieceCategory, PortfolioItem, ResolvedMenuItem, Section, SectionOf, SectionType, Theme,
 } from './types';
 
 // ---------------------------------------------------------------------------
@@ -15,16 +15,28 @@ import type {
 
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
 export const ANCHOR_RE = /^[a-z][a-z0-9-]{0,39}$/;
+/** Page addresses the site keeps for itself. `classes` may be one page's address (§4.7). */
 export const RESERVED_SLUGS = new Set([
-  'classes', 'api', 'assets', '_astro', 'admin', '404', 'robots', 'sitemap', 'site-version', 'content-export', 'preview',
+  'api', 'assets', '_astro', 'admin', '404', 'robots', 'sitemap', 'site-version', 'content-export', 'preview',
 ]);
+/** The page served at /classes, beside the class pages at /classes/<slug> (§4.7). */
+export const CLASSES_PAGE = 'classes';
 export const MAX_PAGES = 20;
 export const MAX_SECTIONS = 30;
+export const MAX_CATEGORIES = 20;
+export const CATEGORY_NAME_MAX = 40;
+export const CLASSES_LIMIT_MAX = 50;
+export const WORK_LIMIT_MAX = 200;
+export const EXTRA_PHOTOS_MAX = 12;
+
+/** What the build-failure messages list as allowed links. */
+export const LINK_FORMS = 'https://…, mailto:…, /page, #anchor, /page#anchor, /page/category or /classes';
 
 /**
  * A Button link (§4.1): https://…, mailto:…, /, /<slug>, #<anchor>, /<slug>#<anchor>,
- * /#<anchor> or /classes. Format only: a link to a page or anchor that doesn't exist is not
- * checked here (the suite owns that; a dangling link is a broken link, not a broken build).
+ * /#<anchor>, /classes or (§4.7) /<slug>/<category slug>. Format only: a link to a page,
+ * anchor or category that doesn't exist is not checked here (the suite owns that; a dangling
+ * link is a broken link, not a broken build).
  */
 export function isValidLink(link: string): boolean {
   if (/\s/.test(link)) return false;
@@ -37,6 +49,8 @@ export function isValidLink(link: string): boolean {
   }
   if (link.startsWith('mailto:')) return /^mailto:[^@\s]+@[^@\s]+$/.test(link.split('?')[0]);
   if (link === '/' || link === '/classes') return true;
+  const cat = /^\/([^#/]+)\/([^#/]+)$/.exec(link);
+  if (cat) return SLUG_RE.test(cat[1]) && !RESERVED_SLUGS.has(cat[1]) && SLUG_RE.test(cat[2]);
   const m = /^(?:\/([^#/]*))?(?:#(.*))?$/.exec(link);
   if (!m) return false;
   const [, slug, anchor] = m;
@@ -114,7 +128,7 @@ export type SuitePhoto = z.infer<typeof suitePhoto>;
 const button = z.object({
   label: required('Button label'),
   link: required('Button link').refine(isValidLink, {
-    error: (i) => `"${String(i.input)}" is not a link the site allows (https://…, mailto:…, /page, #anchor, /page#anchor or /classes)`,
+    error: (i) => `"${String(i.input)}" is not a link the site allows (${LINK_FORMS})`,
   }),
 });
 
@@ -124,6 +138,16 @@ const common = {
   anchor: text.refine((a) => a === null || ANCHOR_RE.test(a), 'anchor must match ^[a-z][a-z0-9-]{0,39}$'),
   nav_label: text,
 };
+
+/** An optional `limit` (§4.7): a whole number from 1 to max, or null = all. */
+const limit = (type: string, max: number) =>
+  z
+    .number({ error: `a ${type} section's limit must be a whole number from 1 to ${max}, or empty for all` })
+    .int(`a ${type} section's limit must be a whole number from 1 to ${max}, or empty for all`)
+    .min(1, { error: (i) => `a ${type} section's limit must be from 1 to ${max} (or empty for all), got ${String(i.input)}` })
+    .max(max, { error: (i) => `a ${type} section's limit must be from 1 to ${max} (or empty for all), got ${String(i.input)}` })
+    .nullish()
+    .transform((v) => v ?? null);
 
 const sectionSchema = z.discriminatedUnion('type', [
   z.object({
@@ -137,13 +161,25 @@ const sectionSchema = z.discriminatedUnion('type', [
     alt: text,
     caption: text,
   }),
-  z.object({ ...common, type: z.literal('classes'), heading: text, empty_text: text }),
+  z.object({
+    ...common,
+    type: z.literal('classes'),
+    heading: text,
+    empty_text: text,
+    layout: z.enum(['rows', 'cards'], { error: 'classes layout must be "rows" or "cards"' }).nullish().transform((v) => v ?? 'rows'),
+    limit: limit('classes', CLASSES_LIMIT_MAX),
+    button: button.nullish().transform((v) => v ?? null),
+  }),
   z.object({
     ...common,
     type: z.literal('work'),
     heading: text,
     piece_ids: z.array(z.string()).nullish(),
     show_count: z.boolean().nullish().transform((v) => v !== false),
+    category_id: text,
+    limit: limit('work', WORK_LIMIT_MAX),
+    show_filter: z.boolean().nullish().transform(Boolean),
+    button: button.nullish().transform((v) => v ?? null),
   }),
   z.object({ ...common, type: z.literal('about'), heading: text, body: text, photo: suitePhoto.nullish(), alt: text }),
   z.object({ ...common, type: z.literal('newsletter'), heading: text, body: text, button_label: text }),
@@ -201,6 +237,9 @@ const pageSchema = z
       if (s.type === 'hero' && i !== 0) {
         ctx.addIssue({ code: 'custom', path: ['sections', i, 'type'], message: 'a hero can only be the first section of a page' });
       }
+      if (s.type === 'classes' && page.sections.findIndex((x) => x.type === 'classes') !== i) {
+        ctx.addIssue({ code: 'custom', path: ['sections', i, 'type'], message: 'a page has at most one classes section' });
+      }
       if (s.anchor) {
         if (anchors.has(s.anchor)) {
           ctx.addIssue({ code: 'custom', path: ['sections', i, 'anchor'], message: `anchor "${s.anchor}" is used twice on this page` });
@@ -224,11 +263,68 @@ export const pagesSchema = z
       if (slugs.has(p.slug)) ctx.addIssue({ code: 'custom', path: [i, 'slug'], message: `page address "${p.slug}" is used twice` });
       slugs.add(p.slug);
     });
-    for (const type of ['classes', 'newsletter'] as const) {
-      const n = pages.reduce((sum, p) => sum + p.sections.filter((s) => s.type === type).length, 0);
-      if (n > 1) ctx.addIssue({ code: 'custom', message: `at most one "${type}" section on the site, got ${n}` });
+    const n = pages.reduce((sum, p) => sum + p.sections.filter((s) => s.type === 'newsletter').length, 0);
+    if (n > 1) ctx.addIssue({ code: 'custom', message: `at most one "newsletter" section on the site, got ${n}` });
+    // §4.7: the work section with the category links, and its /<page>/<category> pages.
+    const filters: string[] = [];
+    pages.forEach((p, i) =>
+      p.sections.forEach((s, j) => {
+        if (s.type !== 'work' || !s.show_filter) return;
+        const where = p.slug === '' ? 'the home page' : `page "${p.slug}"`;
+        filters.push(where);
+        const path = [i, 'sections', j, 'show_filter'];
+        if (p.slug === '') {
+          ctx.addIssue({ code: 'custom', path, message: 'show_filter (category links) is only for a page other than home' });
+        } else if (p.slug === CLASSES_PAGE) {
+          ctx.addIssue({
+            code: 'custom', path,
+            message: 'show_filter (category links) can\'t be on the classes page: /classes/<…> are the class pages',
+          });
+        }
+      }),
+    );
+    if (filters.length > 1) {
+      ctx.addIssue({ code: 'custom', message: `only one work section on the site may show_filter (category links), got ${filters.length}: ${filters.join(', ')}` });
     }
   });
+
+// ---------------------------------------------------------------------------
+// `piece_categories` (§4.7)
+// ---------------------------------------------------------------------------
+
+/** `piece_categories`: her work categories, in her order. null or absent = none. */
+export const categoriesSchema = z
+  .array(
+    z.object({
+      id: required('Category id'),
+      slug: z.string({ error: 'a category slug is required' }).trim(),
+      name: z.string({ error: 'a category name is required' }).trim(),
+      description: text,
+    }),
+    { error: 'piece_categories must be a list' },
+  )
+  .max(MAX_CATEGORIES, `at most ${MAX_CATEGORIES} piece categories`)
+  .nullish()
+  .superRefine((cats, ctx) => {
+    const ids = new Set<string>();
+    const slugs = new Map<string, string>();
+    (cats ?? []).forEach((c, i) => {
+      const who = c.name ? `category "${c.name}"` : `category ${i + 1}`;
+      const len = [...c.name].length;
+      if (len === 0) ctx.addIssue({ code: 'custom', path: [i, 'name'], message: `${who}: a name is required` });
+      else if (len > CATEGORY_NAME_MAX) {
+        ctx.addIssue({ code: 'custom', path: [i, 'name'], message: `${who}: a name has at most ${CATEGORY_NAME_MAX} characters, this one has ${len}` });
+      }
+      if (!SLUG_RE.test(c.slug)) {
+        ctx.addIssue({ code: 'custom', path: [i, 'slug'], message: `${who}: "${c.slug}" is not a valid category address (a-z, 0-9 and -, as a page address)` });
+      } else if (slugs.has(c.slug)) {
+        ctx.addIssue({ code: 'custom', path: [i, 'slug'], message: `${who}: address "${c.slug}" is also used by ${slugs.get(c.slug)}; category addresses must be unique` });
+      } else slugs.set(c.slug, who);
+      if (ids.has(c.id)) ctx.addIssue({ code: 'custom', path: [i, 'id'], message: `${who}: id "${c.id}" is used twice` });
+      ids.add(c.id);
+    });
+  })
+  .transform((cats): PieceCategory[] => (cats ?? []).map((c) => ({ id: c.id, slug: c.slug, name: c.name, description: c.description })));
 
 // ---------------------------------------------------------------------------
 // `menu` (§4.6): the header she arranges herself
@@ -283,10 +379,7 @@ export const menuSchema = z
       else ids.set(id, who);
       const link = clean(e.link);
       if (link && !isValidLink(link)) {
-        issue(
-          [...path, 'link'],
-          `${who}: "${link}" is not a link the site allows (https://…, mailto:…, /page, #anchor, /page#anchor or /classes)`,
-        );
+        issue([...path, 'link'], `${who}: "${link}" is not a link the site allows (${LINK_FORMS})`);
       }
     };
 
@@ -412,11 +505,16 @@ function toSection(s: SuiteSection, r: Resolvers): Section {
       };
     }
     case 'classes':
-      return { ...base, type: 'classes', heading: s.heading, emptyText: s.empty_text };
+      return {
+        ...base, type: 'classes', heading: s.heading, emptyText: s.empty_text,
+        layout: s.layout, limit: s.limit, button: s.button,
+      };
     case 'work':
       return {
         ...base, type: 'work', heading: s.heading, showCount: s.show_count,
         items: s.piece_ids ? s.piece_ids.map((id) => r.pieceById(id)).filter((p): p is PortfolioItem => Boolean(p)) : null,
+        categoryId: s.piece_ids ? null : s.category_id,
+        limit: s.limit, showFilter: s.show_filter, button: s.button,
       };
     case 'about':
       return {
@@ -477,8 +575,14 @@ export function defaultHomePage(opts: {
       caption: heroPiece ? { title: heroPiece.title, meta: heroPiece.year != null ? String(heroPiece.year) : null } : null,
       pieceId: heroPiece?.id ?? null,
     },
-    { id: 'classes', type: 'classes', theme: 'marigold', anchor: 'classes', navLabel: 'Classes', heading: null, emptyText: null },
-    { id: 'work', type: 'work', theme: 'bone', anchor: 'work', navLabel: 'Work', heading: null, items: null, showCount: true },
+    {
+      id: 'classes', type: 'classes', theme: 'marigold', anchor: 'classes', navLabel: 'Classes', heading: null, emptyText: null,
+      layout: 'rows', limit: null, button: null,
+    },
+    {
+      id: 'work', type: 'work', theme: 'bone', anchor: 'work', navLabel: 'Work', heading: null, items: null, showCount: true,
+      categoryId: null, limit: null, showFilter: false, button: null,
+    },
     { id: 'about', type: 'about', theme: 'indigo', anchor: 'about', navLabel: 'About', heading: null, body: bio, image: aboutPhoto },
     { id: 'newsletter', type: 'newsletter', theme: 'indigo', anchor: 'news', navLabel: 'Newsletter', heading: null, body: null, buttonLabel: null },
   ];
@@ -497,10 +601,59 @@ export function sectionHref(pages: Page[], type: SectionType, fromSlug: string |
   return null;
 }
 
-/** A Button link as an href. `/classes` goes to wherever the classes section is. */
+/**
+ * Where `/classes` goes (§4.1, §4.7): the `classes` page when there is one, else the first
+ * classes section (as a link from `fromSlug`'s page), else null.
+ */
+export function classesHref(pages: Page[], fromSlug: string | null): string | null {
+  if (pages.some((p) => p.slug === CLASSES_PAGE)) return `/${CLASSES_PAGE}`;
+  return sectionHref(pages, 'classes', fromSlug);
+}
+
+/** A Button link as an href. `/classes` goes to the classes page, else wherever the classes section is. */
 export function buttonHref(b: ButtonLink, pages: Page[], fromSlug: string): string {
-  if (b.link === '/classes') return sectionHref(pages, 'classes', fromSlug) ?? '/';
+  if (b.link === '/classes') return classesHref(pages, fromSlug) ?? '/';
   return b.link;
+}
+
+// ---------------------------------------------------------------------------
+// Work categories (§4.7)
+// ---------------------------------------------------------------------------
+
+/** The work section with category links (at most one on the site) and its page. */
+export function filterSection(pages: Page[]): { page: Page; section: SectionOf<'work'> } | null {
+  for (const page of pages) {
+    if (page.slug === '' || page.slug === CLASSES_PAGE) continue;
+    const section = page.sections.find((s): s is SectionOf<'work'> => s.type === 'work' && s.showFilter);
+    if (section) return { page, section };
+  }
+  return null;
+}
+
+/** Categories with at least one visible piece, in her order: the ones that get a page and a link. */
+export function categoriesWithPieces(categories: PieceCategory[], portfolio: PortfolioItem[]): PieceCategory[] {
+  return categories.filter((c) => portfolio.some((p) => p.categoryIds.includes(c.id)));
+}
+
+/**
+ * The pieces a work section shows (§4.1, §4.7): `piece_ids` if set; else every visible piece
+ * (less the one in this page's hero), narrowed to `category_id`; then `limit`. On a category
+ * page (`picked`), the section with the category links shows that category instead.
+ */
+export function workItems(
+  s: SectionOf<'work'>,
+  portfolio: PortfolioItem[],
+  heroPieceId: string | null,
+  picked: PieceCategory | null = null,
+): PortfolioItem[] {
+  const allButHero = portfolio.filter((p) => p.id !== heroPieceId);
+  const auto = allButHero.length > 0 ? allButHero : portfolio;
+  let items: PortfolioItem[];
+  if (picked && s.showFilter) items = auto.filter((p) => p.categoryIds.includes(picked.id));
+  else if (s.items) items = s.items;
+  else if (s.categoryId) items = auto.filter((p) => p.categoryIds.includes(s.categoryId!));
+  else items = auto;
+  return s.limit ? items.slice(0, s.limit) : items;
 }
 
 /**
@@ -523,13 +676,21 @@ export function navItems(pages: Page[], schema: 1 | 2, onHome: boolean): NavItem
   return [...sectionItems, ...pageItems];
 }
 
-/** The page a header is shown on, for marking the current menu item. */
-export type MenuHere = { kind: 'home' } | { kind: 'page'; slug: string } | { kind: 'class' } | { kind: 'other' };
+/**
+ * The page a header is shown on, for marking the current menu item. A category page
+ * (§4.7) is its parent page with `category` set.
+ */
+export type MenuHere =
+  | { kind: 'home' }
+  | { kind: 'page'; slug: string; category?: string }
+  | { kind: 'class' }
+  | { kind: 'other' };
 
-/** Where an internal menu link goes: a page ("" = home) and maybe an anchor on it. */
+/** Where an internal menu link goes: a page ("" = home), maybe a category page under it, and maybe an anchor. */
 interface MenuTarget {
   page: string;
   anchor: string | null;
+  category?: string;
 }
 
 /**
@@ -540,27 +701,32 @@ interface MenuTarget {
 function menuTarget(link: string, pages: Page[]): MenuTarget | null {
   if (link.startsWith('https://') || link.startsWith('mailto:')) return null;
   if (link === '/classes') {
+    if (pages.some((p) => p.slug === CLASSES_PAGE)) return { page: CLASSES_PAGE, anchor: null };
     for (const p of pages) {
       const s = p.sections.find((x) => x.type === 'classes');
       if (s?.anchor) return { page: p.slug, anchor: s.anchor };
     }
     return { page: '', anchor: null };
   }
+  const cat = /^\/([^#/]+)\/([^#/]+)$/.exec(link);
+  if (cat) return { page: cat[1], anchor: null, category: cat[2] };
   const m = /^(?:\/([^#]*))?(?:#(.*))?$/.exec(link);
   return { page: m?.[1] ?? '', anchor: m?.[2] || null };
 }
 
 function targetHref(t: MenuTarget, onHome: boolean): string {
   if (t.page === '') return t.anchor ? `${onHome ? '' : '/'}#${t.anchor}` : '/';
+  if (t.category) return `/${t.page}/${t.category}`;
   return `/${t.page}${t.anchor ? `#${t.anchor}` : ''}`;
 }
 
 /**
  * The menu (§4.6) as the header shows it on `here`: hrefs, keys for the scroll-spy and
  * which items are current. On a page, its own item is current (else an item leading to an
- * anchor on it); on a class page, the item leading to the classes section; on home, the
- * item for `/` until the scroll-spy marks the section in view. A parent of a current
- * submenu item is marked too.
+ * anchor on it); on a class page, the item leading to the classes page or section; on home,
+ * the item for `/` until the scroll-spy marks the section in view. A category page (§4.7)
+ * counts as its parent page; an item for that category itself is marked too. A parent of a
+ * current submenu item is marked too.
  */
 export function resolveMenu(menu: MenuItem[], pages: Page[], here: MenuHere): ResolvedMenuItem[] {
   const classesTarget = menuTarget('/classes', pages)!;
@@ -568,7 +734,12 @@ export function resolveMenu(menu: MenuItem[], pages: Page[], here: MenuHere): Re
   const targets = new Map<MenuItem, MenuTarget | null>();
   const all = menu.flatMap((i) => [i, ...i.children]);
   for (const i of all) targets.set(i, i.link ? menuTarget(i.link, pages) : null);
-  const exactHere = here.kind === 'page' && all.some((i) => targets.get(i)?.page === here.slug && !targets.get(i)?.anchor);
+  const hereSlug = here.kind === 'page' ? here.slug : null;
+  const hereCategory = here.kind === 'page' ? (here.category ?? null) : null;
+  const isPage = (t: MenuTarget | null | undefined) => !!t && !t.anchor && !t.category;
+  const exactHere = hereSlug !== null && all.some((i) => targets.get(i)?.page === hereSlug && isPage(targets.get(i)));
+  const exactCategory =
+    hereCategory !== null && all.some((i) => targets.get(i)?.page === hereSlug && targets.get(i)?.category === hereCategory);
 
   const one = (i: MenuItem): ResolvedMenuItem => {
     const t = targets.get(i) ?? null;
@@ -577,10 +748,18 @@ export function resolveMenu(menu: MenuItem[], pages: Page[], here: MenuHere): Re
     if (t) {
       if (here.kind === 'home') currentPage = current = t.page === '' && !t.anchor;
       else if (here.kind === 'page' && t.page === here.slug) {
-        currentPage = !t.anchor;
-        current = currentPage || !exactHere;
+        if (t.category) {
+          // An item for a category page: the page shown if it's this category.
+          currentPage = current = t.category === hereCategory;
+        } else {
+          // On a category page, the parent page's item is aria-current only if no item is for the category itself.
+          currentPage = !t.anchor && !(hereCategory !== null && exactCategory);
+          current = !t.anchor || !exactHere;
+        }
       } else if (here.kind === 'class') {
-        current = i.link === '/classes' || (t.page === classesTarget.page && t.anchor === classesTarget.anchor && !!t.anchor);
+        current =
+          i.link === '/classes' ||
+          (t.page === classesTarget.page && t.anchor === classesTarget.anchor && (!!t.anchor || (classesTarget.page === CLASSES_PAGE && !t.category)));
       }
     }
     const children = i.children.map(one);

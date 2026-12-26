@@ -43,14 +43,18 @@ const canonical = new URL(path, Astro.site).href;
 // JSON-LD goes inside a <script>; escape "<" so CMS text can't close the tag.
 const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : null;
 // The menu she arranged herself (§4.6), marked for this page; null = the automatic header.
-const slug = path.slice(1);
+// A category page (/<page>/<category>, §4.7) counts as its parent page.
+const [slug, category] = path.slice(1).split('/');
+const isPage = content.pages.some((p) => p.slug !== '' && p.slug === slug);
 const here: MenuHere = onHome
   ? { kind: 'home' }
   : path.startsWith('/classes/')
     ? { kind: 'class' }
-    : content.pages.some((p) => p.slug !== '' && p.slug === slug)
+    : isPage && category === undefined
       ? { kind: 'page', slug }
-      : { kind: 'other' };
+      : isPage && category
+        ? { kind: 'page', slug, category }
+        : { kind: 'other' };
 const menu = content.menu ? resolveMenu(content.menu, content.pages, here) : null;
 ---
 <!doctype html>

@@ -4,7 +4,7 @@ import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
 import { getContent } from '../../lib/content';
 import { getUpcomingClasses } from '../../lib/classes';
-import { sectionHref } from '../../lib/pages';
+import { CLASSES_PAGE, classesHref as classesLink } from '../../lib/pages';
 import { longDate, timeRange, price, seatsLabel, paragraphs, dayNumber, monthYear, weekdayShort } from '../../lib/format';
 import { MAX_SEATS_PER_BOOKING, bookingWorkspace, endpoints, liveEnabled, livePreview } from '../../lib/config';
 import { ogImageUrl, eventLd } from '../../lib/seo';
@@ -22,9 +22,13 @@ const c = livePreview
   ? (await getUpcomingClasses(Astro.locals)).find((x) => x.slug === Astro.params.slug)
   : (Astro.props as { c: UpcomingClass }).c;
 if (!c) return new Response(null, { status: 404, statusText: 'Not found' });
-const classesHref = sectionHref(content.pages, 'classes', null) ?? '/';
+const classesHref = classesLink(content.pages, null) ?? '/';
 const home = content.pages[0];
-const activeNav = home.sections.find((s) => s.type === 'classes' && s.navLabel)?.anchor ?? null;
+// The automatic header (§4.2): the classes page's item when it has one, else the home classes section's.
+const classesPage = content.pages.find((p) => p.slug === CLASSES_PAGE && p.inNav);
+const activeNav = classesPage
+  ? `page:${CLASSES_PAGE}`
+  : (home.sections.find((s) => s.type === 'classes' && s.navLabel)?.anchor ?? null);
 const pageUrl = new URL(`/classes/${c.slug}`, Astro.site).href;
 const og = await ogImageUrl(c.image ?? hero?.image, Astro.site);
 
@@ -70,6 +74,23 @@ const description = `${shortWhen}, ${timeRange(c.startsAt, c.endsAt)} ET · ${pr
         <section class="prose" aria-labelledby="about-class">
           <h2 id="about-class">{labels.classAboutHeading}</h2>
           {paragraphs(c.description).map((p) => <p>{p}</p>)}
+        </section>
+      )}
+      {c.photos.length > 0 && (
+        <section class="class-photos" aria-label={`Photos of ${c.title}`}>
+          <ul>
+            {c.photos.map((p) => (
+              <li>
+                <Photo
+                  image={p}
+                  width={800}
+                  aspect={1}
+                  widths={[400, 800]}
+                  sizes="(max-width: 760px) calc(50vw - 26px), calc((100vw - 600px) / 3)"
+                />
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       {c.whatsIncluded && (

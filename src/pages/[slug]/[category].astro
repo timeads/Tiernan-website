@@ -1,0 +1,27 @@
+---
+/**
+ * Category pages (DATA_CONTRACT.md §4.7): /<page slug>/<category slug> for the page with the
+ * work section that shows the category links, one for every category with visible pieces.
+ * The same page with that category picked.
+ */
+import type { GetStaticPaths } from 'astro';
+import PageView from '../../components/PageView.astro';
+import { getContent } from '../../lib/content';
+import { categoriesWithPieces, filterSection } from '../../lib/pages';
+
+export const getStaticPaths = (async () => {
+  const content = await getContent({});
+  const filter = filterSection(content.pages);
+  if (!filter) return [];
+  return categoriesWithPieces(content.categories, content.portfolio).map((c) => ({
+    params: { slug: filter.page.slug, category: c.slug },
+  }));
+}) satisfies GetStaticPaths;
+
+// Static builds: one file per category. Live preview: looked up in this request's draft.
+const content = await getContent(Astro.locals);
+const filter = filterSection(content.pages);
+const category = categoriesWithPieces(content.categories, content.portfolio).find((c) => c.slug === Astro.params.category);
+if (!filter || filter.page.slug !== Astro.params.slug || !category) return new Response(null, { status: 404, statusText: 'Not found' });
+---
+<PageView page={filter.page} content={content} category={category} />

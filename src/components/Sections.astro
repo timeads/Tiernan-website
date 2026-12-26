@@ -2,8 +2,11 @@
 /**
  * A page's sections, in order, with the layout rules of DATA_CONTRACT.md §4.1:
  *  - an about followed directly by a newsletter, both indigo, share one two-column block;
- *  - a work section with no pieces chosen shows every piece but the one in this page's hero;
+ *  - a work section with no pieces chosen shows every piece but the one in this page's hero
+ *    (§4.7: narrowed to its category, then its limit; workItems() in lib/pages.ts);
  *  - a page whose first section isn't a hero opens with its title as the <h1>.
+ * On a category page (§4.7, `category`), the work section with the category links shows
+ * that category.
  */
 import Hero from './sections/Hero.astro';
 import Classes from './sections/Classes.astro';
@@ -17,16 +20,18 @@ import Faq from './sections/Faq.astro';
 import ButtonBlock from './sections/ButtonBlock.astro';
 import PageHeading from './sections/PageHeading.astro';
 import type { Content } from '../lib/content';
-import type { Page, Section, SectionOf, UpcomingClass } from '../lib/types';
-import { buttonHref, sectionHref } from '../lib/pages';
+import type { Page, PieceCategory, Section, SectionOf, UpcomingClass } from '../lib/types';
+import { buttonHref, categoriesWithPieces, classesHref as classesLink, sectionHref, workItems } from '../lib/pages';
 
 interface Props {
   page: Page;
   content: Content;
   /** Coming classes; only read when the page has a classes section. */
   classes: UpcomingClass[];
+  /** The category picked on a category page (/<page>/<category>, §4.7); null = all. */
+  category?: PieceCategory | null;
 }
-const { page, content, classes } = Astro.props;
+const { page, content, classes, category = null } = Astro.props;
 const { pages, portfolio, labels, settings } = content;
 
 type Group = { kind: 'pair'; about: SectionOf<'about'>; news: SectionOf<'newsletter'> } | { kind: 'one'; section: Section };
@@ -42,10 +47,10 @@ for (let i = 0; i < page.sections.length; i++) {
 
 const first = page.sections[0];
 const heroPieceId = first?.type === 'hero' ? first.pieceId : null;
-const allButHero = portfolio.filter((p) => p.id !== heroPieceId);
-const autoWork = allButHero.length > 0 ? allButHero : portfolio;
+// The category links (§4.7): "All", then each category with visible pieces.
+const linkCategories = categoriesWithPieces(content.categories, portfolio);
 
-const classesHref = sectionHref(pages, 'classes', page.slug);
+const classesHref = classesLink(pages, page.slug);
 const newsletterHref = sectionHref(pages, 'newsletter', page.slug);
 const href = (link: Parameters<typeof buttonHref>[0]) => buttonHref(link, pages, page.slug);
 
@@ -64,9 +69,18 @@ function heroButton(s: SectionOf<'hero'>) {
     case 'hero':
       return <Hero section={s} name={settings.displayName} button={heroButton(s)} />;
     case 'classes':
-      return <Classes section={s} classes={classes} labels={labels} newsletterHref={newsletterHref} />;
+      return (
+        <Classes section={s} classes={classes} labels={labels} newsletterHref={newsletterHref} buttonHref={s.button ? href(s.button) : null} />
+      );
     case 'work':
-      return <WorkGrid section={s} items={s.items ?? autoWork} />;
+      return (
+        <WorkGrid
+          section={s}
+          items={workItems(s, portfolio, heroPieceId, category)}
+          buttonHref={s.button ? href(s.button) : null}
+          filter={s.showFilter && page.slug !== '' ? { pageSlug: page.slug, categories: linkCategories, picked: category, first: s === first } : null}
+        />
+      );
     case 'about':
       return <AboutNewsletter about={s} contactEmail={settings.contactEmail} />;
     case 'newsletter':

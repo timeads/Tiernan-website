@@ -1,7 +1,7 @@
 ---
 import Photo from '../Photo.astro';
-import type { PortfolioItem, SectionOf } from '../../lib/types';
-import { sizeText } from '../../lib/format';
+import type { PieceCategory, PortfolioItem, SectionOf } from '../../lib/types';
+import { paragraphs, sizeText } from '../../lib/format';
 import { SECTION_DEFAULTS } from '../../lib/pages';
 import { sectionAttrs, themeClasses } from '../../lib/render';
 
@@ -9,18 +9,45 @@ interface Props {
   section: SectionOf<'work'>;
   /** The pieces to show, already chosen (see Sections.astro). */
   items: PortfolioItem[];
+  /** The section's button link as an href (§4.7), null = no button. */
+  buttonHref?: string | null;
+  /**
+   * Category links above the grid (§4.7 `show_filter`): plain links to /<page> and
+   * /<page>/<category>, the picked one marked. null = none.
+   */
+  filter?: { pageSlug: string; categories: PieceCategory[]; picked: PieceCategory | null; first: boolean } | null;
 }
-const { section: s, items } = Astro.props;
+const { section: s, items, buttonHref = null, filter = null } = Astro.props;
 const years = [...new Set(items.map((i) => i.year).filter((y): y is number => y != null))].sort();
 const yearText = years.length === 0 ? '' : years.length === 1 ? `${years[0]}` : `${years[0]}–${years[years.length - 1]}`;
 const countText = [`${items.length} ${items.length === 1 ? 'piece' : 'pieces'}`, yearText].filter(Boolean).join(' · ');
 const headingId = `${s.anchor ?? 'work'}-h`;
+const heading = s.heading ?? SECTION_DEFAULTS.workHeading;
+// A section lower down the page: the links land on it, not on the top of the page.
+const at = filter && !filter.first && s.anchor ? `#${s.anchor}` : '';
+const links = filter && filter.categories.length > 0
+  ? [
+      { label: 'All', href: `/${filter.pageSlug}${at}`, current: !filter.picked },
+      ...filter.categories.map((c) => ({ label: c.name, href: `/${filter.pageSlug}/${c.slug}${at}`, current: filter.picked?.id === c.id })),
+    ]
+  : [];
+const intro = filter?.picked?.description ? paragraphs(filter.picked.description) : [];
 ---
 <section class:list={['work', ...themeClasses(s.theme)]} {...sectionAttrs(s)} aria-labelledby={headingId}>
   <div class="head">
-    <h2 id={headingId}>{s.heading ?? SECTION_DEFAULTS.workHeading}</h2>
+    <h2 id={headingId}>{heading}</h2>
     {s.showCount && items.length > 0 && <span class="lbl">{countText}</span>}
   </div>
+  {links.length > 0 && (
+    <nav class="work-filter" aria-label={`${heading}: categories`}>
+      <ul>
+        {links.map((l) => (
+          <li><a href={l.href} aria-current={l.current ? 'page' : undefined}>{l.label}</a></li>
+        ))}
+      </ul>
+    </nav>
+  )}
+  {intro.length > 0 && <div class="work-intro copy">{intro.map((p) => <p>{p}</p>)}</div>}
   {items.length > 0 ? (
     <ul class="grid">
       {items.map((item, i) => (
@@ -46,5 +73,8 @@ const headingId = `${s.anchor ?? 'work'}-h`;
     </ul>
   ) : (
     <p>New work coming soon.</p>
+  )}
+  {s.button && buttonHref && (
+    <p class="more"><a class="btn" href={buttonHref}>{s.button.label}</a></p>
   )}
 </section>

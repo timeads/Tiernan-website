@@ -1,6 +1,6 @@
 import { getImage } from 'astro:assets';
 import type { Content } from './content';
-import type { ImageRef, Page, SiteSettings, UpcomingClass } from './types';
+import type { ImageRef, Page, PieceCategory, SiteSettings, UpcomingClass } from './types';
 
 /** 1200×630 share image cropped from a photo at build time. Returns an absolute URL. */
 export async function ogImageUrl(image: ImageRef | null | undefined, site: URL | undefined): Promise<string | undefined> {
@@ -16,9 +16,24 @@ const excerpt = (text: string, max = 160) => {
 
 /**
  * Title, description and share photo of a page: its own seo_title / seo_description, else
- * the site's (home) or "<title> · <name>" and its first words (other pages).
+ * the site's (home) or "<title> · <name>" and its first words (other pages). A category
+ * page (§4.7) puts the category's name first ("Vases · Work · Tiernan Alexander") and
+ * takes its description, and its first piece as the photo.
  */
-export function pageMeta(page: Page, content: Content): { title: string; description: string; image: ImageRef | null } {
+export function pageMeta(
+  page: Page,
+  content: Content,
+  category: PieceCategory | null = null,
+): { title: string; description: string; image: ImageRef | null } {
+  if (category) {
+    const meta = pageMeta(page, content);
+    const first = content.portfolio.find((p) => p.categoryIds.includes(category.id));
+    return {
+      title: `${category.name} · ${meta.title}`,
+      description: category.description ? excerpt(category.description) : meta.description,
+      image: first?.image ?? meta.image,
+    };
+  }
   const { settings } = content;
   const home = page.slug === '';
   const hero = page.sections[0]?.type === 'hero' ? page.sections[0] : null;

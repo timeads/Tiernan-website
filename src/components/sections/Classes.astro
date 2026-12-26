@@ -1,5 +1,6 @@
 ---
 import ClassRow from '../ClassRow.astro';
+import ClassCard from '../ClassCard.astro';
 import type { Labels, SectionOf, UpcomingClass } from '../../lib/types';
 import { paragraphs } from '../../lib/format';
 import { SECTION_DEFAULTS } from '../../lib/pages';
@@ -11,25 +12,57 @@ interface Props {
   labels: Labels;
   /** Where the newsletter section is, for the default empty text (null = no newsletter). */
   newsletterHref: string | null;
+  /** The section's button link as an href (§4.7), null = no button. */
+  buttonHref?: string | null;
 }
-const { section: s, classes, labels, newsletterHref } = Astro.props;
-const onEventbrite = classes.some((c) => c.eventbriteUrl);
+const { section: s, classes, labels, newsletterHref, buttonHref = null } = Astro.props;
+
+// §4.7: rows are one per date (the first `limit` dates); cards one per class type, in the
+// order of their next date (the first `limit` types), each with all its coming dates.
+const rows = s.layout === 'rows' ? (s.limit ? classes.slice(0, s.limit) : classes) : [];
+const types: UpcomingClass[][] = [];
+if (s.layout === 'cards') {
+  const byService = new Map<string, UpcomingClass[]>();
+  for (const c of classes) {
+    const list = byService.get(c.serviceSlug);
+    if (list) list.push(c);
+    else {
+      const fresh = [c];
+      byService.set(c.serviceSlug, fresh);
+      types.push(fresh);
+    }
+  }
+  if (s.limit) types.splice(s.limit);
+}
+const shown = s.layout === 'rows' ? rows : types.flat();
+const onEventbrite = shown.some((c) => c.eventbriteUrl);
 const headingId = `${s.anchor ?? 'classes'}-h`;
+// Cards sit on bone, or on marigold when the section itself is bone.
+const cardTheme = s.theme === 'bone' ? 'marigold' : 'bone';
 ---
-<section class:list={['classes', ...themeClasses(s.theme)]} {...sectionAttrs(s)} aria-labelledby={headingId}>
+<section class:list={['classes', ...themeClasses(s.theme), { 'has-cards': s.layout === 'cards' }]} {...sectionAttrs(s)} aria-labelledby={headingId}>
   <div class="head">
     <h2 id={headingId}>{s.heading ?? SECTION_DEFAULTS.classesHeading}</h2>
     {onEventbrite && <span class="lbl">{labels.eventbriteNote}</span>}
   </div>
-  {classes.length > 0 ? (
-    <ul class="class-list">
-      {classes.map((c) => <ClassRow c={c} labels={labels} />)}
-    </ul>
+  {shown.length > 0 ? (
+    s.layout === 'cards' ? (
+      <ul class:list={['cc-list', { one: types.length === 1 }]}>
+        {types.map((dates, i) => <ClassCard dates={dates} labels={labels} theme={cardTheme} wide={types.length === 1} eager={i < 2} />)}
+      </ul>
+    ) : (
+      <ul class="class-list">
+        {rows.map((c) => <ClassRow c={c} labels={labels} />)}
+      </ul>
+    )
   ) : s.emptyText ? (
     <div class="empty">{paragraphs(s.emptyText).map((p) => <p>{p}</p>)}</div>
   ) : newsletterHref ? (
     <p class="empty">No classes on the calendar right now. <a href={newsletterHref}>Sign up below</a> to hear when the next one opens.</p>
   ) : (
     <p class="empty">No classes on the calendar right now.</p>
+  )}
+  {s.button && buttonHref && (
+    <p class="more"><a class="btn" href={buttonHref}>{s.button.label}</a></p>
   )}
 </section>

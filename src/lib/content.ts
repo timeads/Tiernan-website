@@ -19,9 +19,10 @@ import portfolioJson from '../content/portfolio.json';
 import classesJson from '../content/classes.json';
 import { contentEndpoint, contentSource, livePreview } from './config';
 import {
-  defaultHomePage, labelsSchema, menuSchema, pagesSchema, slugify, suitePhoto, toPages, DEFAULT_LABELS, type SuitePage,
+  categoriesSchema, defaultHomePage, labelsSchema, menuSchema, pagesSchema, slugify, suitePhoto, toPages, DEFAULT_LABELS,
+  EXTRA_PHOTOS_MAX, type SuitePage,
 } from './pages';
-import type { ImageRef, Labels, MenuItem, Page, PortfolioItem, SiteSettings } from './types';
+import type { ImageRef, Labels, MenuItem, Page, PieceCategory, PortfolioItem, SiteSettings } from './types';
 
 /** A photo before it has alt text: a file in this repo, or a URL from the suite. */
 interface Photo {
@@ -66,10 +67,16 @@ interface RawContent {
     size_label: 'tall' | 'across' | 'wide';
     materials: string | null;
     hero: boolean;
+    /** §4.7; empty for the files. */
+    category_ids: string[];
   }[];
+  /** Work categories (§4.7), in her order. Never set by the files. */
+  categories: PieceCategory[];
   extras: {
     service: string;
     photo: Photo | null;
+    /** More photos (§4.7); never set by the files. */
+    photos: { photo: Photo; alt: string | null }[];
     summary: string | null;
     whats_included: string | null;
     what_to_bring: string | null;
@@ -167,8 +174,11 @@ function fromFiles(): RawContent {
     site: { ...site, footer_note: null, about_photo: site.about_photo ? upload(site.about_photo, 'site.json about_photo') : null },
     pieces: pieces
       .filter((p) => p.visible)
-      .map(({ image, visible: _visible, ...p }) => ({ ...p, id: null, photo: upload(image, `portfolio.json "${p.title}"`) })),
-    extras: extras.map(({ image, ...e }) => ({ ...e, photo: image ? upload(image, `classes.json "${e.service}"`) : null })),
+      .map(({ image, visible: _visible, ...p }) => ({
+        ...p, id: null, category_ids: [], photo: upload(image, `portfolio.json "${p.title}"`),
+      })),
+    categories: [],
+    extras: extras.map(({ image, ...e }) => ({ ...e, photos: [], photo: image ? upload(image, `classes.json "${e.service}"`) : null })),
   };
 }
 
@@ -211,12 +221,19 @@ const suiteContentSchema = z.discriminatedUnion('found', [
         size_label: sizeLabel,
         materials: text,
         hero: z.boolean().nullish().transform(Boolean),
+        category_ids: z.array(z.string(), { error: 'category_ids must be a list of category ids' }).nullish().transform((v) => v ?? []),
       }),
     ),
+    piece_categories: categoriesSchema,
     class_extras: z.array(
       z.object({
         service: z.string().trim().min(1),
         photo: suitePhoto.nullish(),
+        photos: z
+          .array(z.object({ photo: suitePhoto, alt: text }))
+          .max(EXTRA_PHOTOS_MAX, `a class has at most ${EXTRA_PHOTOS_MAX} more photos`)
+          .nullish()
+          .transform((v) => v ?? []),
         summary: text,
         whats_included: text,
         what_to_bring: text,
@@ -229,6 +246,28 @@ const suiteContentSchema = z.discriminatedUnion('found', [
       if (!d.pages && d.schema != null && d.schema !== 1) {
         ctx.addIssue({ code: 'custom', path: ['pages'], message: `"schema": ${d.schema} needs pages` });
       }
+      // §4.7: every category a piece or a work section names must be one of piece_categories.
+      const known = new Set(d.piece_categories.map((c) => c.id));
+      d.pieces.forEach((p, i) =>
+        p.category_ids.forEach((id, j) => {
+          if (!known.has(id)) {
+            ctx.addIssue({
+              code: 'custom', path: ['pieces', i, 'category_ids', j],
+              message: `piece "${p.title}" is in category "${id}", which is not one of piece_categories`,
+            });
+          }
+        }),
+      );
+      d.pages?.forEach((p, i) =>
+        p.sections.forEach((s, j) => {
+          if (s.type === 'work' && s.category_id && !s.piece_ids && !known.has(s.category_id)) {
+            ctx.addIssue({
+              code: 'custom', path: ['pages', i, 'sections', j, 'category_id'],
+              message: `a work section on ${p.slug === '' ? 'the home page' : `page "${p.slug}"`} shows category "${s.category_id}", which is not one of piece_categories`,
+            });
+          }
+        }),
+      );
     }),
   z.object({ found: z.literal(false) }),
 ]);
@@ -265,7 +304,12 @@ async function fromSuite(): Promise<RawContent> {
     labels: data.labels,
     site: { ...data.site, about_photo: data.site.about_photo ? fromUrl(data.site.about_photo) : null },
     pieces: data.pieces.map(({ photo, ...p }) => ({ ...p, photo: fromUrl(photo) })),
-    extras: data.class_extras.map(({ photo, ...e }) => ({ ...e, photo: photo ? fromUrl(photo) : null })),
+    categories: data.piece_categories,
+    extras: data.class_extras.map(({ photo, photos, ...e }) => ({
+      ...e,
+      photo: photo ? fromUrl(photo) : null,
+      photos: photos.map((x) => ({ photo: fromUrl(x.photo), alt: x.alt })),
+    })),
   };
 }
 
@@ -275,6 +319,8 @@ async function fromSuite(): Promise<RawContent> {
 
 export interface ClassExtras {
   image: ImageRef | null;
+  /** More photos, after `image` (§4.7). */
+  photos: ImageRef[];
   summary: string | null;
   whatsIncluded: string | null;
   whatToBring: string | null;
@@ -291,6 +337,8 @@ export interface Content {
   portfolio: PortfolioItem[];
   /** The piece ticked "Top of the page", else the first visible piece. */
   heroItem: PortfolioItem | null;
+  /** Work categories (§4.7), in her order; empty for the files and older answers. */
+  categories: PieceCategory[];
   labels: Labels;
   /** Home first. */
   pages: Page[];
@@ -321,6 +369,7 @@ function derive(raw: RawContent): Content {
       materials: p.materials,
       hero: p.hero,
       image: withAlt(p.photo, p.alt || `${p.title}, ceramic piece by ${name}`),
+      categoryIds: p.category_ids,
     };
   });
   const heroItem = portfolio.find((p) => p.hero) ?? portfolio[0] ?? null;
@@ -354,21 +403,25 @@ function derive(raw: RawContent): Content {
     },
     portfolio,
     heroItem,
+    categories: raw.categories,
     labels: raw.labels,
     pages,
     menu: raw.menu,
     classExtras(serviceSlug, title) {
       const e = raw.extras.find((x) => x.service === serviceSlug);
       if (!e) return null;
+      const alt = `${title}, class at ${name}'s studio`;
       return {
-        image: e.photo ? withAlt(e.photo, `${title}, class at ${name}'s studio`) : null,
+        image: e.photo ? withAlt(e.photo, alt) : null,
+        photos: e.photos.map((x) => withAlt(x.photo, x.alt ?? alt)),
         summary: e.summary,
         whatsIncluded: e.whats_included,
         whatToBring: e.what_to_bring,
       };
     },
     // For the Website tool's "Import from my site". Photos are full-size URLs on this site,
-    // or the suite's own URLs. Pages are left out: the suite makes them from this (§4.4).
+    // or the suite's own URLs. Pages are left out: the suite makes them from this (§4.4),
+    // and so are the §4.7 additions (categories, more class photos), which only the suite has.
     exportJson(site) {
       const photo = (p: Photo | null) =>
         p ? { url: typeof p.src === 'string' ? p.src : new URL(p.src.src, site).href, width: p.width, height: p.height } : null;
@@ -379,8 +432,8 @@ function derive(raw: RawContent): Content {
         published_at: null,
         draft: false,
         site: { ...siteFields, about_photo: photo(raw.site.about_photo) },
-        pieces: raw.pieces.map(({ photo: p, id: _id, ...rest }) => ({ ...rest, photo: photo(p) })),
-        class_extras: raw.extras.map(({ photo: p, ...rest }) => ({ ...rest, photo: photo(p) })),
+        pieces: raw.pieces.map(({ photo: p, id: _id, category_ids: _cats, ...rest }) => ({ ...rest, photo: photo(p) })),
+        class_extras: raw.extras.map(({ photo: p, photos: _photos, ...rest }) => ({ ...rest, photo: photo(p) })),
       };
     },
   };

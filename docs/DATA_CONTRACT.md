@@ -290,7 +290,7 @@ line starts a paragraph; the site never renders HTML). Empty strings are sent as
 
 `Button = { "label": "Book a class", "link": "…" }`, both required. `link` is one of
 `https://…`, `mailto:…`, `/` or `/<page slug>`, `#<anchor>` or `/<page slug>#<anchor>`
-(`/#<anchor>` for home), or `/classes`. Anything else is refused by the suite and fails the build.
+(`/#<anchor>` for home), or `/classes`, or (§4.7) `/<page slug>/<category slug>`. Anything else is refused by the suite and fails the build.
 
 Layout rules the site applies (the suite's preview shows them as the site does):
 - An `about` followed directly by a `newsletter`, both on the indigo theme, share one
@@ -382,6 +382,11 @@ Rules (the suite refuses anything else on save, and the site's build fails on it
 - Order is the array order, top to bottom / left to right.
 - Hidden or unfinished items don't exist: the suite leaves them out of both answers, as with
   sections.
+- A link `#<anchor>` means the home page's section (the header is on every page), the same as
+  `/#<anchor>`.
+- A submenu item's `children` may be absent, `null` or `[]`; anything else is refused. An empty
+  string `link` counts as `null`. `label` length is counted in Unicode code points after trimming.
+- The suite sends `menu` only in schema-2 answers (a site with pages).
 
 The site:
 - Desktop: top-level items in a row. An item with a submenu opens it on hover, on keyboard
@@ -393,6 +398,64 @@ The site:
 - The current page's item, or the home section scrolled into view, is marked as now.
 - With a `menu`, page `in_nav` and section `nav_label` no longer drive the header. They still
   give sections their default anchors.
+
+### 4.7 A Classes page and a Work portfolio (**planned**)
+
+Classes and work can each have a page of their own, with a short version on the home page
+linking to it. Everything here adds to §4.1; a response without these fields renders as before.
+
+**Pages.** `classes` stops being reserved for one page: at most one page may have the slug
+`classes` (it's served at `/classes`, beside the class pages at `/classes/<slug>`). `work` was
+never reserved. The Button link `/classes` goes to that page when it exists, else to the first
+classes section, as before.
+
+**`classes` section**: new fields, all optional.
+
+| Field | Meaning |
+| --- | --- |
+| `layout` | `"rows"` (default: today's list, one row per date) or `"cards"`: one card per class type, with its photos (class extras), name, summary (else description), price and location, and under it every coming date of that type with places left and a link to book. |
+| `limit` | 1–50 or null (null = all). Rows: how many dates. Cards: how many class types (each card still lists all its dates). |
+| `button` | Button or null, shown under the list, e.g. `{ "label": "See all classes", "link": "/classes" }`. |
+
+The "1 a site" limit becomes **1 a page**. Default anchor stays `classes` on every page.
+
+**`class_extras`** (§3.1): each entry gains `photos`: `[{ "photo": Photo, "alt": "…" | null }]`, 0–12,
+after `photo`. Cards show `photo` then `photos` (first one large, the rest small); the class page
+shows them as a row of photos under the description. No zoom on any photo.
+
+**Work categories.** A new top-level list, in her order:
+
+```jsonc
+"piece_categories": [ { "id": "uuid", "slug": "vases", "name": "Vases", "description": "…" | null } ]
+```
+
+At most 20; `slug` matches the page slug rule and is unique; `name` 1–40 characters. Each piece
+in `pieces` gains `category_ids`: uuid[] (0 or more, each one of `piece_categories`).
+
+**`work` section**: new fields, all optional.
+
+| Field | Meaning |
+| --- | --- |
+| `category_id` | uuid or null: only pieces in that category. Ignored when `piece_ids` is set. |
+| `limit` | 1–200 or null (null = all): how many pieces, after the above. |
+| `show_filter` | true/false (default false). Shows the categories as links above the grid ("All", then each category with visible pieces). Only on a page other than home, and only one work section with it per site. |
+| `button` | Button or null, under the grid, e.g. `{ "label": "See all work", "link": "/work" }`. |
+
+With `show_filter`, the site also builds `/<page slug>/<category slug>` for every category that has
+visible pieces: the same page with that category picked. The filter links are plain links (no
+JavaScript), the picked one is marked, and each category page has its own title ("Vases · Work ·
+Tiernan Alexander") and the category's description under the heading. Menu and Button links may
+point at `/<page slug>/<category slug>` (an addition to the Button link rules), and the suite
+warns when the category doesn't exist or has no visible pieces.
+
+**Suite helpers** (editor only; the response is the usual pages and sections):
+- "Give classes their own page": makes a page `classes` titled "Classes" with a classes section
+  (`layout: "cards"`, `limit: null`), sets the home classes section to `limit: 3` with the button
+  "See all classes" → `/classes`, points the home hero's button at `/classes`, and in the
+  automatic header (§4.2) moves the Classes link from the home section to the new page.
+- "Give your work its own page": the same for `work`, with `show_filter: true` there, and the
+  home work section set to `limit: 6` with "See all work" → `/work`.
+- Both can be undone by hand (delete the page, clear the limit and button).
 
 ## Newsletter
 

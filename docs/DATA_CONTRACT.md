@@ -457,7 +457,7 @@ warns when the category doesn't exist or has no visible pieces.
 - "Give your work its own page": the same for `work`, with `show_filter: true` there, and the
   home work section set to `limit: 6` with "See all work" → `/work`.
 - Both can be undone by hand (delete the page, clear the limit and button).
-- The helpers set the new page's classes / work section `heading` to null-free values that don't
+- The helpers set the new page's classes / work section `heading` to words that don't
   repeat the page title: "Coming up" on the Classes page, "All work" on the Work page.
 
 **Settled while building the site** (the suite refuses these on save, as the site fails the build):

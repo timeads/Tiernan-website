@@ -29,6 +29,8 @@ Astro static site for ceramic artist Tiernan Alexander: portfolio + class bookin
 - Content schema 2 (DATA_CONTRACT.md §4): pages and sections. `src/lib/pages.ts` holds the
   §4.1 rules (zod), section defaults, the §4.4 home page for schema 1 and the files, and the
   header nav. Schema 1 must keep rendering exactly as before.
+- `menu` (§4.6): `menuSchema` in `pages.ts` checks it, `resolveMenu()` works out hrefs and the
+  current item, `MenuBar.astro` + `src/scripts/menu.ts` show it. No menu = Header.astro as before.
 - `LIVE_PREVIEW=true` (Railway only, README): Node server, draft per request, noindex,
   booking off, photos unresized, `data-section-id` + `src/scripts/live-preview.ts`. Static
   builds must stay unchanged by it.

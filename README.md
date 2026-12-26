@@ -77,6 +77,16 @@ switch is settings only, once the suite's Website tool is released:
 6. Remove Tiernan from Pages CMS. `src/content` and `src/assets/uploads` stay only as the
    `files` fallback.
 
+### Header menu
+
+With the suite's content, Tiernan can arrange the header herself in the Website tool: up to
+8 items, each with up to 10 submenu items (docs/DATA_CONTRACT.md §4.6). When the content has
+a `menu`, it replaces the automatic header (`src/components/MenuBar.astro`,
+`src/scripts/menu.ts`); without one the header is exactly as before. Submenus open on hover,
+keyboard focus or a click on the small toggle, and without JavaScript on hover/focus; on phones
+the menu folds into one "Menu" disclosure. A menu that breaks the §4.6 rules fails the build,
+naming the item.
+
 Every build writes `/site-version.json` (which content it shows) and `/content-export.json`.
 Preview builds (any non-main branch with the Preview environment) show the draft, a "Preview:
 not published yet" bar, noindex and no booking.

@@ -1,21 +1,26 @@
 ---
-/** A content page (home or /<slug>): its sections inside the site layout. */
+/**
+ * A content page (home or /<slug>): its sections inside the site layout. With `category`,
+ * the category page /<slug>/<category> (DATA_CONTRACT.md §4.7): the same page with that
+ * category picked in its work section with the category links.
+ */
 import Base from '../layouts/Base.astro';
 import Sections from './Sections.astro';
 import type { Content } from '../lib/content';
-import type { Page } from '../lib/types';
+import type { Page, PieceCategory } from '../lib/types';
 import { getUpcomingClasses } from '../lib/classes';
 import { ogImageUrl, pageMeta, personLd } from '../lib/seo';
 
 interface Props {
   page: Page;
   content: Content;
+  category?: PieceCategory | null;
 }
-const { page, content } = Astro.props;
+const { page, content, category = null } = Astro.props;
 const home = page.slug === '';
 const hasClasses = page.sections.some((s) => s.type === 'classes');
 const classes = hasClasses ? await getUpcomingClasses(Astro.locals) : [];
-const meta = pageMeta(page, content);
+const meta = pageMeta(page, content, category);
 const og = await ogImageUrl(meta.image, Astro.site);
 const hero = page.sections[0]?.type === 'hero' ? page.sections[0] : null;
 // The pink header item: the work section on home (as in the mockup), else this page.
@@ -29,7 +34,7 @@ const active = home ? (page.sections.find((s) => s.type === 'work' && s.navLabel
   active={active}
   pageSlug={page.slug}
 >
-  <Sections page={page} content={content} classes={classes} />
+  <Sections page={page} content={content} classes={classes} category={category} />
 </Base>
 {hasClasses && (
   <script>

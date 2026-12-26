@@ -78,6 +78,52 @@ h2 { font-weight: 800; font-stretch: 118%; font-size: 40px; line-height: 1; lett
 .bar nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .bar nav a.is-active { color: var(--pink); }
 
+/* 1b. The menu she arranges herself (DATA_CONTRACT.md §4.6, MenuBar.astro). Only with a menu. */
+.bar .menu .menu-row { align-items: center; }
+.menu-row > li { position: relative; display: flex; align-items: center; gap: 2px; }
+.menu .sub-head, .menu .sub-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer;
+}
+.menu .sub-toggle { width: 24px; height: 24px; margin-right: -6px; }
+.menu .sub-head:hover { text-decoration: underline; text-underline-offset: 4px; }
+.menu .sub-head.is-active, .menu .fold-head.is-active { color: var(--pink); }
+.menu .chev { flex: none; transition: transform 0.15s; }
+.menu .is-open > [data-sub-toggle] .chev, .menu-fold[open] > summary .chev { transform: rotate(180deg); }
+.bar .menu .sub {
+  display: none; position: absolute; z-index: 20; top: calc(100% + 20px); left: -18px;
+  flex-direction: column; flex-wrap: nowrap; gap: 0; min-width: 200px; padding: 8px 0;
+  background: var(--deep); border: 1px solid rgba(243, 239, 230, 0.18); border-top: 0;
+  box-shadow: 0 16px 32px rgba(23, 30, 82, 0.35);
+}
+/* Bridges the gap down from the item, so the pointer can reach the panel. */
+.menu .sub::before { content: ''; position: absolute; left: 0; right: 0; top: -21px; height: 21px; }
+.menu-row > li:nth-last-child(-n+2) > .sub, .bar .menu .sub.to-left { left: auto; right: -18px; }
+.bar .menu .sub.to-right { left: -18px; right: auto; }
+.bar .menu .sub a { display: block; padding: 8px 18px; white-space: nowrap; }
+.menu:not([data-js]) .has-sub:hover > .sub,
+.menu:not([data-js]) .has-sub:focus-within > .sub,
+.menu .has-sub.is-open > .sub { display: flex; }
+.menu-fold { display: none; }
+@media (prefers-reduced-motion: reduce) { .menu .chev { transition: none; } }
+@media (max-width: 760px) {
+  .bar .menu { align-self: stretch; }
+  .bar .menu .menu-row { display: none; }
+  .menu-fold { display: block; }
+  .menu-fold summary {
+    display: inline-flex; align-items: center; gap: 8px; padding: 4px 0;
+    font-weight: 500; font-size: 15px; cursor: pointer; list-style: none;
+  }
+  .menu-fold summary::-webkit-details-marker { display: none; }
+  .bar .menu .fold-list {
+    flex-direction: column; flex-wrap: nowrap; gap: 0;
+    margin-top: 8px; padding-top: 4px; border-top: 1px solid rgba(243, 239, 230, 0.18);
+  }
+  .fold-list a, .fold-list .fold-head { display: block; padding: 9px 0; }
+  .fold-list .fold-head { color: var(--haze); }
+  .bar .menu .fold-list ul { flex-direction: column; flex-wrap: nowrap; gap: 0; margin: 0 0 6px 2px; padding-left: 16px; border-left: 1px solid rgba(243, 239, 230, 0.18); }
+}
+
 /* 2. Hero */
 .hero { background: var(--indigo); color: var(--bone); display: grid; grid-template-columns: 1fr 440px; gap: 56px; align-items: center; padding: 64px var(--pad) 72px; }
 .hero h1 { font-weight: 800; font-stretch: 125%; font-size: 104px; line-height: 0.9; letter-spacing: -0.035em; overflow-wrap: anywhere; }
@@ -87,6 +133,12 @@ h2 { font-weight: 800; font-stretch: 118%; font-size: 40px; line-height: 1; lett
 .hero .photo { aspect-ratio: 4 / 5; overflow: hidden; background: var(--frame, var(--deep)); }
 .hero .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
 .hero figcaption { margin-top: 12px; color: var(--fg-mute, var(--haze)); display: flex; justify-content: space-between; gap: 12px; }
+/* Tablets: beside a 440px photo the name's column gets too narrow for the 104px name
+   ("Tie / rna / n"), so stack the hero until the text column fits it. */
+@media (min-width: 761px) and (max-width: 1240px) {
+  .hero { grid-template-columns: 1fr; gap: 48px; }
+  .hero figure { max-width: 440px; }
+}
 
 /* 3. Upcoming classes */
 .classes { background: var(--marigold); padding: 64px var(--pad); }
@@ -147,18 +199,21 @@ h2 { font-weight: 800; font-stretch: 118%; font-size: 40px; line-height: 1; lett
   --fg: var(--bone); --fg-body: var(--on-indigo); --fg-soft: var(--on-indigo); --fg-mute: var(--haze);
   --accent: var(--pink); --alert: var(--pink); --ok: var(--marigold);
   --line: rgba(243, 239, 230, 0.18); --line-strong: rgba(243, 239, 230, 0.28); --frame: var(--deep);
+  --on-fg: var(--indigo);
 }
 .theme-marigold {
   background: var(--marigold); color: var(--indigo);
   --fg: var(--indigo); --fg-body: var(--indigo); --fg-soft: var(--soft-ink); --fg-mute: var(--soft-ink); /* 5.6:1 */
   --accent: var(--low); --alert: var(--low); --ok: var(--indigo); /* 4.8:1 */
   --line: rgba(32, 41, 107, 0.28); --line-strong: rgba(32, 41, 107, 0.28); --frame: rgba(32, 41, 107, 0.1);
+  --on-fg: var(--marigold);
 }
 .theme-bone {
   background: var(--bone); color: var(--indigo);
   --fg: var(--indigo); --fg-body: var(--indigo); --fg-soft: var(--soft-ink); --fg-mute: var(--mute); /* 5.5:1 */
   --accent: var(--low); --alert: var(--low); --ok: var(--indigo); /* 7.9:1 */
   --line: var(--rule); --line-strong: rgba(32, 41, 107, 0.28); --frame: #e9e4da;
+  --on-fg: var(--bone);
 }
 /* Two blocks of one color in a row get a hairline between them. */
 .theme-indigo + .theme-indigo, .theme-marigold + .theme-marigold, .theme-bone + .theme-bone { border-top: 1px solid var(--line); }
@@ -223,6 +278,84 @@ h2 { font-weight: 800; font-stretch: 118%; font-size: 40px; line-height: 1; lett
 .cta h2 { margin-bottom: 0; }
 .cta .copy { margin-top: 14px; }
 .cta .btn { flex-shrink: 0; }
+
+/* Classes page and work portfolio (DATA_CONTRACT.md §4.7) */
+/* A section's button, under the list or the grid. */
+.classes .more, .work .more { margin-top: 40px; }
+.work .more { margin-top: 56px; }
+
+/* Classes as cards: one per class type. Bone cards on marigold or indigo, marigold on bone. */
+.cc-list { list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; }
+.cc-list.one { grid-template-columns: minmax(0, 1fr); }
+.cc-card { --focus: var(--indigo); display: flex; flex-direction: column; }
+.cc-main { aspect-ratio: 4 / 3; overflow: hidden; background: var(--frame); }
+.cc-main img, .cc-thumbs img { width: 100%; height: 100%; object-fit: cover; }
+.cc-thumbs { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding-top: 6px; }
+.cc-thumbs li { aspect-ratio: 1; overflow: hidden; background: var(--frame); }
+.cc-body { padding: 30px 32px 34px; }
+.cc-card h3 { font-weight: 800; font-stretch: 118%; font-size: 30px; line-height: 1.05; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.cc-card h3 a { text-decoration: none; }
+.cc-card h3 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.cc-about { margin-top: 12px; font-size: 16px; color: var(--fg-soft); }
+.cc-about p { max-width: 58ch; }
+.cc-about p + p { margin-top: 8px; }
+.cc-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; margin-top: 20px; }
+.cc-price { font-weight: 800; font-stretch: 118%; font-size: 24px; line-height: 1; }
+.cc-meta .lbl { color: var(--fg-mute); }
+.cc-dates { list-style: none; margin-top: 22px; }
+.cdate {
+  display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 16px; align-items: center;
+  padding: 14px 0; border-top: 1.5px solid var(--line-strong);
+}
+.cdate:last-child { border-bottom: 1.5px solid var(--line-strong); }
+.cd-day { font-weight: 800; font-stretch: 125%; font-size: 30px; line-height: 1; }
+.cd-day small { display: block; margin-top: 5px; }
+.cd-info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.cd-when { font-weight: 600; font-size: 16px; line-height: 1.35; text-decoration: none; }
+.cd-when:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cd-where { font-size: 14px; color: var(--fg-soft); }
+.cd-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.cd-price { font-weight: 700; font-size: 15px; }
+.cd-price:empty { display: none; }
+.cdate .seats { margin-top: 0; }
+.cdate .btn { padding: 11px 18px; font-size: 14px; white-space: nowrap; }
+@media (min-width: 761px) {
+  .cc-card.wide { flex-direction: row; align-items: stretch; }
+  .cc-card.wide .cc-media { flex: 1 1 50%; min-width: 0; }
+  .cc-card.wide .cc-body { flex: 1 1 50%; min-width: 0; padding: 40px 44px; align-self: center; }
+}
+
+/* Work: category links (plain links; the picked one filled) and the category's words. */
+.work-filter { margin: -16px 0 36px; }
+.work-filter ul { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; }
+.work-filter a {
+  display: inline-block; padding: 9px 18px; border: 1.5px solid var(--line-strong, rgba(32, 41, 107, 0.28)); border-radius: 999px;
+  text-decoration: none; font-weight: 600; font-size: 15px; line-height: 1.2;
+}
+.work-filter a:hover { border-color: currentColor; }
+.work-filter a[aria-current] { background: var(--fg, var(--indigo)); border-color: var(--fg, var(--indigo)); color: var(--on-fg, var(--bone)); }
+.work-intro { margin: -12px 0 44px; }
+
+/* Class page: more photos under the description. */
+.class-photos ul { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.class-photos li { aspect-ratio: 1; overflow: hidden; background: #e9e4da; }
+.class-photos img { width: 100%; height: 100%; object-fit: cover; }
+
+@media (max-width: 760px) {
+  .cc-list { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .cc-body { padding: 22px 20px 24px; }
+  .cc-card h3 { font-size: 26px; }
+  .cc-thumbs { gap: 4px; padding-top: 4px; }
+  .cdate { grid-template-columns: 40px minmax(0, 1fr); gap: 4px 14px; padding: 14px 0 16px; align-items: start; }
+  .cd-day { font-size: 26px; }
+  .cdate .btn { grid-column: 2; justify-self: start; margin-top: 8px; }
+  .classes .more, .work .more { margin-top: 32px; }
+  .work-filter { margin: -8px 0 28px; }
+  .work-filter ul { gap: 8px; }
+  .work-filter a { padding: 8px 14px; font-size: 14px; }
+  .work-intro { margin: -8px 0 28px; }
+  .class-photos ul { grid-template-columns: 1fr 1fr; gap: 8px; }
+}
 
 /* Footer note */
 .foot-note { text-align: center; }

@@ -1,0 +1,82 @@
+---
+/**
+ * The header with the menu she arranges herself (DATA_CONTRACT.md §4.6). Header.astro shows
+ * it in place of the automatic header when the content has a `menu`.
+ *
+ * Desktop: items in a row; a submenu opens on hover, keyboard focus or a click on its toggle.
+ * Phones (≤760px): one "Menu" <details>, items in a column with submenu items indented.
+ * Without JS, CSS opens a submenu on :hover / :focus-within, so every link can be reached;
+ * the script adds aria-expanded, click/tap, Escape and the scroll-spy on home.
+ */
+import type { ResolvedMenuItem } from '../lib/types';
+
+interface Props {
+  tagline: string | null;
+  menu: ResolvedMenuItem[];
+  onHome: boolean;
+}
+const { tagline, menu, onHome } = Astro.props;
+const marked = (i: ResolvedMenuItem) => i.current || i.childCurrent;
+// On home, items for home sections turn pink as their section scrolls into view.
+const spy = onHome && menu.some((i) => [i, ...i.children].some((x) => x.key && !x.key.startsWith('page:')));
+---
+<header class="bar on-dark has-menu">
+  <a class="lbl home" href="/">{tagline || 'Home'}</a>
+  <nav aria-label="Main" class="menu" data-menu data-spy={spy ? '' : undefined}>
+    <ul class="menu-row">
+      {menu.map((i, n) => i.children.length === 0 ? (
+        <li>
+          <a href={i.href!} data-nav={i.key ?? undefined} rel={i.external ? 'noopener' : undefined} class:list={{ 'is-active': marked(i) }} aria-current={i.currentPage ? 'page' : undefined}>{i.label}</a>
+        </li>
+      ) : (
+        <li class="has-sub" data-sub data-group>
+          {i.href ? (
+            <a href={i.href} data-nav={i.key ?? undefined} data-parent-ctl rel={i.external ? 'noopener' : undefined} class:list={{ 'is-active': marked(i) }} aria-current={i.currentPage ? 'page' : undefined}>{i.label}</a>
+            <button type="button" class="sub-toggle" aria-controls={`menu-sub-${n}`} data-sub-toggle>
+              <span class="sr-only">Show the {i.label} menu</span>
+              <svg class="chev" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true" focusable="false"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+            </button>
+          ) : (
+            <button type="button" class:list={['sub-head', { 'is-active': marked(i) }]} aria-controls={`menu-sub-${n}`} data-sub-toggle data-parent-ctl>
+              {i.label}
+              <svg class="chev" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true" focusable="false"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+            </button>
+          )}
+          <ul class="sub" id={`menu-sub-${n}`}>
+            {i.children.map((c) => (
+              <li><a href={c.href!} data-nav={c.key ?? undefined} rel={c.external ? 'noopener' : undefined} class:list={{ 'is-active': c.current }} aria-current={c.currentPage ? 'page' : undefined}>{c.label}</a></li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+    <details class="menu-fold" data-fold>
+      <summary>
+        Menu
+        <svg class="chev" viewBox="0 0 10 6" width="10" height="6" aria-hidden="true" focusable="false"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+      </summary>
+      <ul class="fold-list">
+        {menu.map((i) => (
+          <li data-group={i.children.length ? '' : undefined}>
+            {i.href ? (
+              <a href={i.href} data-nav={i.key ?? undefined} data-parent-ctl={i.children.length ? '' : undefined} rel={i.external ? 'noopener' : undefined} class:list={{ 'is-active': marked(i) }} aria-current={i.currentPage ? 'page' : undefined}>{i.label}</a>
+            ) : (
+              <span class:list={['fold-head', { 'is-active': marked(i) }]} data-parent-ctl>{i.label}</span>
+            )}
+            {i.children.length > 0 && (
+              <ul>
+                {i.children.map((c) => (
+                  <li><a href={c.href!} data-nav={c.key ?? undefined} rel={c.external ? 'noopener' : undefined} class:list={{ 'is-active': c.current }} aria-current={c.currentPage ? 'page' : undefined}>{c.label}</a></li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  </nav>
+</header>
+<script>
+  import { initMenu } from '../scripts/menu';
+  initMenu();
+</script>

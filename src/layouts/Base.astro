@@ -4,7 +4,7 @@ import archivoUrl from '@fontsource-variable/archivo/files/archivo-latin-wdth-no
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { getContent } from '../lib/content';
-import { navItems } from '../lib/pages';
+import { navItems, resolveMenu, type MenuHere } from '../lib/pages';
 import { draftContent, endpoints, frameAncestors, liveEnabled, livePreview, previewMode } from '../lib/config';
 
 interface Props {
@@ -42,6 +42,20 @@ const path = Astro.url.pathname.replace(/\.html$/, '').replace(/(^|\/)index$/, '
 const canonical = new URL(path, Astro.site).href;
 // JSON-LD goes inside a <script>; escape "<" so CMS text can't close the tag.
 const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : null;
+// The menu she arranged herself (§4.6), marked for this page; null = the automatic header.
+// A category page (/<page>/<category>, §4.7) counts as its parent page.
+const [slug, category] = path.slice(1).split('/');
+const isPage = content.pages.some((p) => p.slug !== '' && p.slug === slug);
+const here: MenuHere = onHome
+  ? { kind: 'home' }
+  : path.startsWith('/classes/')
+    ? { kind: 'class' }
+    : isPage && category === undefined
+      ? { kind: 'page', slug }
+      : isPage && category
+        ? { kind: 'page', slug, category }
+        : { kind: 'other' };
+const menu = content.menu ? resolveMenu(content.menu, content.pages, here) : null;
 ---
 <!doctype html>
 <html lang="en">
@@ -91,7 +105,7 @@ const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : null;
           : 'Sample classes for testing. Booking is switched off.'}
       </p>
     )}
-    <Header tagline={settings.tagline} items={nav} active={active} onHome={onHome} />
+    <Header tagline={settings.tagline} items={nav} active={active} onHome={onHome} menu={menu} />
     <main id="main">
       <slot />
     </main>

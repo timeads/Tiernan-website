@@ -1,0 +1,108 @@
+---
+/**
+ * One class type as a card (classes section `layout: "cards"`, DATA_CONTRACT.md §4.7): its
+ * photos (class extras `photo`, then `photos`: the first large, the rest small), name,
+ * summary (else description), price and location, then every coming date with the places
+ * left and a link to book. Each date is live-updated like a class row (scripts/live-rows.ts).
+ */
+import Photo from './Photo.astro';
+import type { Labels, Theme, UpcomingClass } from '../lib/types';
+import { dayNumber, isoDateET, monthYear, paragraphs, price, seatsLabel, timeRange, weekdayShort } from '../lib/format';
+import { themeClasses } from '../lib/render';
+
+interface Props {
+  /** Coming dates of one class type, soonest first (at least one). */
+  dates: UpcomingClass[];
+  labels: Labels;
+  theme: Theme;
+  /** The only card: photo beside the text on wide screens. */
+  wide: boolean;
+  eager: boolean;
+}
+const { dates, labels, theme, wide, eager } = Astro.props;
+const first = dates[0];
+const photos = [first.image, ...first.photos].filter((p): p is NonNullable<typeof p> => Boolean(p));
+const [main, ...rest] = photos;
+const about = first.summary ? [first.summary] : paragraphs(first.description);
+
+const cents = [...new Set(dates.map((d) => d.priceCents))];
+const samePrice = cents.length === 1;
+const priceText = samePrice ? price(first.priceCents, first.currency) : `From ${price(Math.min(...cents), first.currency)}`;
+const places = [...new Set(dates.map((d) => d.location).filter(Boolean))];
+const sameLocation = places.length <= 1;
+const location = sameLocation ? (places[0] ?? null) : null;
+const shortDate = (d: Date) => `${monthYear(d).split(' ')[0]} ${dayNumber(d)}`;
+---
+<li class="cc">
+  <article class:list={['cc-card', ...themeClasses(theme), { wide, 'no-photo': !main }]} aria-labelledby={`cc-${first.serviceSlug}`}>
+    {main && (
+      <div class="cc-media">
+        <div class="cc-main">
+          <Photo
+            image={main}
+            width={1200}
+            aspect={4 / 3}
+            widths={[600, 900, 1200]}
+            sizes={wide ? '(max-width: 760px) calc(100vw - 40px), calc((100vw - 112px) / 2)' : '(max-width: 760px) calc(100vw - 40px), calc((100vw - 152px) / 2)'}
+            eager={eager}
+          />
+        </div>
+        {rest.length > 0 && (
+          <ul class="cc-thumbs">
+            {rest.map((p) => (
+              <li><Photo image={p} width={400} aspect={1} widths={[200, 400]} sizes="(max-width: 760px) 22vw, 140px" /></li>
+            ))}
+          </ul>
+        )}
+      </div>
+    )}
+    <div class="cc-body">
+      <h3 id={`cc-${first.serviceSlug}`}><a href={`/classes/${first.slug}`}>{first.title}</a></h3>
+      {about.length > 0 && <div class="cc-about">{about.map((p) => <p>{p}</p>)}</div>}
+      <p class="cc-meta">
+        <span class="cc-price">{priceText}</span>
+        {location && <span class="lbl">{location}</span>}
+      </p>
+      <ul class="cc-dates" aria-label={`Dates for ${first.title}`}>
+        {dates.map((c) => {
+          const href = `/classes/${c.slug}`;
+          const own = price(c.priceCents, c.currency);
+          const soldOut = c.status === 'sold_out';
+          const closed = c.status === 'closed' || c.status === 'past';
+          const context = `${c.title}, ${shortDate(c.startsAt)}`;
+          return (
+            <li
+              class="cdate"
+              data-session-id={c.sessionId}
+              data-status={c.status}
+              data-price-text={samePrice ? '' : own}
+              data-href={href}
+              data-context={context}
+            >
+              <time class="cd-day" datetime={isoDateET(c.startsAt)}>
+                {dayNumber(c.startsAt)}<small class="lbl">{monthYear(c.startsAt).split(' ')[0]}</small>
+              </time>
+              <div class="cd-info">
+                <a class="cd-when" href={href}>
+                  {weekdayShort(c.startsAt)} · {timeRange(c.startsAt, c.endsAt)} ET<span class="sr-only">, {shortDate(c.startsAt)}: details</span>
+                </a>
+                {!sameLocation && c.location && <span class="cd-where">{c.location}</span>}
+                <span class="cd-status">
+                  <span class="cd-price" data-price>{soldOut ? labels.soldOut : samePrice ? '' : own}</span>
+                  <span class:list={['lbl', 'seats', { low: c.status === 'low' }]} data-seats>{seatsLabel(c.status, c.seatsLeft, c.capacity)}</span>
+                </span>
+              </div>
+              {soldOut ? (
+                <a class="btn ghost" data-book href={`${href}#waitlist`}>{labels.waitlistButton}<span class="sr-only">: {context}</span></a>
+              ) : closed ? (
+                <a class="btn ghost" data-book href={href}>Details<span class="sr-only">: {context}</span></a>
+              ) : (
+                <a class="btn" data-book href={href}>{labels.bookButton}<span class="sr-only">: {context}</span></a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  </article>
+</li>

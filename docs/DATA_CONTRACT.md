@@ -250,8 +250,9 @@ a response without `pages` is schema 1 and the site lays the home page out as be
 ```jsonc
 { "id": "uuid",
   "slug": "",                   // "" = home (exactly one, always first). Else ^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$
-                                // and not reserved: classes, api, assets, _astro, admin, 404,
+                                // and not reserved: api, assets, _astro, admin, 404,
                                 // robots, sitemap, site-version, content-export, preview
+                                // (`classes` was reserved until §4.7: now at most one page)
   "title": "Press",             // required; the page's <h1> unless its first section is a hero
   "in_nav": true,               // a link in the header (home is never listed; its sections are, §4.2)
   "nav_label": "Press" | null,  // header words; null = title
@@ -456,6 +457,20 @@ warns when the category doesn't exist or has no visible pieces.
 - "Give your work its own page": the same for `work`, with `show_filter: true` there, and the
   home work section set to `limit: 6` with "See all work" → `/work`.
 - Both can be undone by hand (delete the page, clear the limit and button).
+- The helpers set the new page's classes / work section `heading` to null-free values that don't
+  repeat the page title: "Coming up" on the Classes page, "All work" on the Work page.
+
+**Settled while building the site** (the suite refuses these on save, as the site fails the build):
+- `show_filter` is refused on the `classes` page (`/classes/<x>` is a class page).
+- A work section's `category_id` must be one of `piece_categories`.
+- A category page shows every visible piece in that category (less one in a hero on the page),
+  then `limit`; it ignores the section's `piece_ids` and `category_id`. "All" shows the section's
+  usual selection.
+- Filter links on a section that isn't first on its page end in `#<anchor>`.
+- Category page `<title>`: `<category name> · <page title or seo_title>`; description: the
+  category's, else the page's.
+- Cards with dates at different prices show "From $<lowest>" and each date's price; different
+  locations move onto each date.
 
 ## Newsletter
 

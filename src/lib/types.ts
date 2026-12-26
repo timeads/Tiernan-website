@@ -154,6 +154,34 @@ export interface Labels {
   notFoundText: string;
 }
 
+/** A `menu` item (§4.6), after validation. Submenu items have no children and always a link. */
+export interface MenuItem {
+  id: string;
+  label: string;
+  /** A Button link (§4.1); null only on a top-level item with children. */
+  link: string | null;
+  children: MenuItem[];
+}
+
+/** A menu item ready for the header: its href worked out for the page it's shown on. */
+export interface ResolvedMenuItem {
+  id: string;
+  label: string;
+  /** null = a heading that only opens its submenu. */
+  href: string | null;
+  /** `https:` to another site (rel="noopener"). */
+  external: boolean;
+  /** For the scroll-spy and the pink mark: a home section's anchor, `page:<slug>` ("page:" = home), or null (https:, mailto:). */
+  key: string | null;
+  /** This item is the page shown, or leads to it (pink). */
+  current: boolean;
+  /** Its link is the page shown, exactly (aria-current="page"). */
+  currentPage: boolean;
+  /** One of its submenu items is current: marked too. */
+  childCurrent: boolean;
+  children: ResolvedMenuItem[];
+}
+
 export interface NavItem {
   /** Section anchor on home, or `page:<slug>`. */
   key: string;

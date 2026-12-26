@@ -1,5 +1,6 @@
 ---
-import type { NavItem } from '../lib/types';
+import MenuBar from './MenuBar.astro';
+import type { NavItem, ResolvedMenuItem } from '../lib/types';
 
 interface Props {
   tagline: string | null;
@@ -7,9 +8,14 @@ interface Props {
   items: NavItem[];
   active: string | null;
   onHome: boolean;
+  /** The menu she arranged herself (§4.6), from resolveMenu(); it replaces `items`. null = the automatic header. */
+  menu?: ResolvedMenuItem[] | null;
 }
-const { tagline, items, active, onHome } = Astro.props;
+const { tagline, items, active, onHome, menu = null } = Astro.props;
 ---
+{menu ? (
+  <MenuBar tagline={tagline} menu={menu} onHome={onHome} />
+) : (
 <header class="bar on-dark">
   <a class="lbl home" href="/">{tagline || 'Home'}</a>
   <nav aria-label="Main">
@@ -20,7 +26,8 @@ const { tagline, items, active, onHome } = Astro.props;
     </ul>
   </nav>
 </header>
-{onHome && (
+)}
+{!menu && onHome && (
   <script>
     // Scroll-spy: the nav item for the section in view turns pink.
     const links = new Map(

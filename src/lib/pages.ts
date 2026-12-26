@@ -2,10 +2,12 @@
  * Content schema 2: pages, sections and labels (DATA_CONTRACT.md §4). The zod schemas here
  * check every rule of §4.1; content.ts runs them on the suite's answer, so anything the
  * contract forbids fails the build. Also the per-type defaults, the §4.4 home page for
- * schema 1 and the CMS files, and the header nav (§4.2).
+ * schema 1 and the CMS files, the header nav (§4.2) and the menu she arranges herself (§4.6).
  */
 import { z } from 'astro/zod';
-import type { ButtonLink, Labels, NavItem, Page, PortfolioItem, Section, SectionType, Theme } from './types';
+import type {
+  ButtonLink, Labels, MenuItem, NavItem, Page, PortfolioItem, ResolvedMenuItem, Section, SectionType, Theme,
+} from './types';
 
 // ---------------------------------------------------------------------------
 // Rules
@@ -228,6 +230,106 @@ export const pagesSchema = z
     }
   });
 
+// ---------------------------------------------------------------------------
+// `menu` (§4.6): the header she arranges herself
+// ---------------------------------------------------------------------------
+
+export const MENU_MAX_TOP = 8;
+export const MENU_MAX_CHILDREN = 10;
+export const MENU_MAX_ITEMS = 40;
+export const MENU_MAX_LABEL = 30;
+
+// Shapes only; every §4.6 rule is checked below, where the message can name the item.
+// Unknown keys on items are dropped.
+const menuFields = {
+  id: z.string({ error: 'a menu item id must be text' }).nullish(),
+  label: z.string({ error: 'a menu item label must be text' }).nullish(),
+  link: z.string({ error: 'a menu item link must be text or null' }).nullish(),
+};
+const menuChildEntry = z.object({ ...menuFields, children: z.unknown().optional() });
+const menuTopEntry = z.object({
+  ...menuFields,
+  children: z.array(menuChildEntry, { error: 'children must be a list of submenu items' }).nullish(),
+});
+type MenuEntry = z.infer<typeof menuChildEntry>;
+
+const clean = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
+
+/**
+ * `menu` (§4.6). null, absent or [] = the automatic header (§4.2). Anything §4.6 forbids
+ * fails the build, with the item named in the message.
+ */
+export const menuSchema = z
+  .array(menuTopEntry, { error: 'menu must be a list of items, or null' })
+  .nullish()
+  .superRefine((menu, ctx) => {
+    if (!menu?.length) return;
+    const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
+    const ids = new Map<string, string>();
+    const name = (e: MenuEntry, n: number, parent?: string) => {
+      const label = clean(e.label);
+      const self = label ? `"${label}"` : `item ${n}`;
+      return parent ? `submenu item ${self} (under ${parent})` : `menu item ${self}`;
+    };
+    const check = (e: MenuEntry, path: (string | number)[], who: string) => {
+      const label = clean(e.label);
+      if (!label) issue([...path, 'label'], `${who}: a label is required`);
+      else if ([...label].length > MENU_MAX_LABEL) {
+        issue([...path, 'label'], `${who}: a label has at most ${MENU_MAX_LABEL} characters, this one has ${[...label].length}`);
+      }
+      const id = clean(e.id);
+      if (!id) issue([...path, 'id'], `${who}: an id is required`);
+      else if (ids.has(id)) issue([...path, 'id'], `${who}: id "${id}" is also used by ${ids.get(id)}; ids must be unique in the menu`);
+      else ids.set(id, who);
+      const link = clean(e.link);
+      if (link && !isValidLink(link)) {
+        issue(
+          [...path, 'link'],
+          `${who}: "${link}" is not a link the site allows (https://…, mailto:…, /page, #anchor, /page#anchor or /classes)`,
+        );
+      }
+    };
+
+    if (menu.length > MENU_MAX_TOP) issue([], `the menu has ${menu.length} top-level items; at most ${MENU_MAX_TOP}`);
+    const total = menu.reduce((n, e) => n + 1 + (e.children?.length ?? 0), 0);
+    if (total > MENU_MAX_ITEMS) issue([], `the menu has ${total} items in all; at most ${MENU_MAX_ITEMS}`);
+
+    menu.forEach((top, i) => {
+      const who = name(top, i + 1);
+      check(top, [i], who);
+      const children = top.children ?? [];
+      if (!clean(top.link) && children.length === 0) {
+        issue([i, 'link'], `${who} has no link and no submenu items: give it a link, or at least one submenu item`);
+      }
+      if (children.length > MENU_MAX_CHILDREN) {
+        issue([i, 'children'], `${who} has ${children.length} submenu items; at most ${MENU_MAX_CHILDREN}`);
+      }
+      const parent = clean(top.label) ? `"${clean(top.label)}"` : `item ${i + 1}`;
+      children.forEach((child, j) => {
+        const path = [i, 'children', j];
+        const childWho = name(child, j + 1, parent);
+        check(child, path, childWho);
+        if (!clean(child.link)) {
+          issue([...path, 'link'], `${childWho} needs a link: only a top-level item with a submenu can go without one`);
+        }
+        const nested = child.children;
+        if (nested != null && !(Array.isArray(nested) && nested.length === 0)) {
+          issue([...path, 'children'], `${childWho} has its own submenu: the menu has two levels only`);
+        }
+      });
+    });
+  })
+  .transform((menu): MenuItem[] | null => {
+    if (!menu?.length) return null;
+    const item = (e: MenuEntry, children: MenuItem[]): MenuItem => ({
+      id: clean(e.id)!,
+      label: clean(e.label)!,
+      link: clean(e.link),
+      children,
+    });
+    return menu.map((top) => item(top, (top.children ?? []).map((c) => item(c, []))));
+  });
+
 const labelKeys = {
   class_eyebrow: 'classEyebrow',
   class_about_heading: 'classAboutHeading',
@@ -419,4 +521,80 @@ export function navItems(pages: Page[], schema: 1 | 2, onHome: boolean): NavItem
     .filter((p) => p.slug !== '' && p.inNav)
     .map((p) => ({ key: `page:${p.slug}`, label: p.navLabel ?? p.title, href: `/${p.slug}` }));
   return [...sectionItems, ...pageItems];
+}
+
+/** The page a header is shown on, for marking the current menu item. */
+export type MenuHere = { kind: 'home' } | { kind: 'page'; slug: string } | { kind: 'class' } | { kind: 'other' };
+
+/** Where an internal menu link goes: a page ("" = home) and maybe an anchor on it. */
+interface MenuTarget {
+  page: string;
+  anchor: string | null;
+}
+
+/**
+ * A menu link's target. `/classes` goes to wherever the classes section is (as on a Button).
+ * A bare `#anchor` means a home section: the header is on every page, so "this page" would
+ * change from page to page. null = https: or mailto:.
+ */
+function menuTarget(link: string, pages: Page[]): MenuTarget | null {
+  if (link.startsWith('https://') || link.startsWith('mailto:')) return null;
+  if (link === '/classes') {
+    for (const p of pages) {
+      const s = p.sections.find((x) => x.type === 'classes');
+      if (s?.anchor) return { page: p.slug, anchor: s.anchor };
+    }
+    return { page: '', anchor: null };
+  }
+  const m = /^(?:\/([^#]*))?(?:#(.*))?$/.exec(link);
+  return { page: m?.[1] ?? '', anchor: m?.[2] || null };
+}
+
+function targetHref(t: MenuTarget, onHome: boolean): string {
+  if (t.page === '') return t.anchor ? `${onHome ? '' : '/'}#${t.anchor}` : '/';
+  return `/${t.page}${t.anchor ? `#${t.anchor}` : ''}`;
+}
+
+/**
+ * The menu (§4.6) as the header shows it on `here`: hrefs, keys for the scroll-spy and
+ * which items are current. On a page, its own item is current (else an item leading to an
+ * anchor on it); on a class page, the item leading to the classes section; on home, the
+ * item for `/` until the scroll-spy marks the section in view. A parent of a current
+ * submenu item is marked too.
+ */
+export function resolveMenu(menu: MenuItem[], pages: Page[], here: MenuHere): ResolvedMenuItem[] {
+  const classesTarget = menuTarget('/classes', pages)!;
+  const onHome = here.kind === 'home';
+  const targets = new Map<MenuItem, MenuTarget | null>();
+  const all = menu.flatMap((i) => [i, ...i.children]);
+  for (const i of all) targets.set(i, i.link ? menuTarget(i.link, pages) : null);
+  const exactHere = here.kind === 'page' && all.some((i) => targets.get(i)?.page === here.slug && !targets.get(i)?.anchor);
+
+  const one = (i: MenuItem): ResolvedMenuItem => {
+    const t = targets.get(i) ?? null;
+    let current = false;
+    let currentPage = false;
+    if (t) {
+      if (here.kind === 'home') currentPage = current = t.page === '' && !t.anchor;
+      else if (here.kind === 'page' && t.page === here.slug) {
+        currentPage = !t.anchor;
+        current = currentPage || !exactHere;
+      } else if (here.kind === 'class') {
+        current = i.link === '/classes' || (t.page === classesTarget.page && t.anchor === classesTarget.anchor && !!t.anchor);
+      }
+    }
+    const children = i.children.map(one);
+    return {
+      id: i.id,
+      label: i.label,
+      href: !i.link ? null : t ? targetHref(t, onHome) : i.link,
+      external: !!i.link?.startsWith('https://'),
+      key: t ? (t.page === '' && t.anchor ? t.anchor : `page:${t.page}`) : null,
+      current,
+      currentPage,
+      childCurrent: children.some((c) => c.current),
+      children,
+    };
+  };
+  return menu.map(one);
 }

@@ -19,9 +19,9 @@ import portfolioJson from '../content/portfolio.json';
 import classesJson from '../content/classes.json';
 import { contentEndpoint, contentSource, livePreview } from './config';
 import {
-  defaultHomePage, labelsSchema, pagesSchema, slugify, suitePhoto, toPages, DEFAULT_LABELS, type SuitePage,
+  defaultHomePage, labelsSchema, menuSchema, pagesSchema, slugify, suitePhoto, toPages, DEFAULT_LABELS, type SuitePage,
 } from './pages';
-import type { ImageRef, Labels, Page, PortfolioItem, SiteSettings } from './types';
+import type { ImageRef, Labels, MenuItem, Page, PortfolioItem, SiteSettings } from './types';
 
 /** A photo before it has alt text: a file in this repo, or a URL from the suite. */
 interface Photo {
@@ -38,6 +38,8 @@ interface RawContent {
   /** 2 when the answer has pages (§4); 1 for §3.1 answers and the files. */
   schema: 1 | 2;
   pages: SuitePage[] | null;
+  /** §4.6; null = the automatic header. Never set by the files. */
+  menu: MenuItem[] | null;
   labels: Labels;
   site: {
     display_name: string;
@@ -160,6 +162,7 @@ function fromFiles(): RawContent {
     draft: false,
     schema: 1,
     pages: null,
+    menu: null,
     labels: DEFAULT_LABELS,
     site: { ...site, footer_note: null, about_photo: site.about_photo ? upload(site.about_photo, 'site.json about_photo') : null },
     pieces: pieces
@@ -182,6 +185,7 @@ const suiteContentSchema = z.discriminatedUnion('found', [
     draft_revision: z.number().int().nonnegative().nullish(),
     schema: z.number().int().nullish(),
     pages: pagesSchema.nullish(),
+    menu: menuSchema,
     labels: labelsSchema,
     site: z.object({
       display_name: z.string().trim().min(1, 'Name is required'),
@@ -257,6 +261,7 @@ async function fromSuite(): Promise<RawContent> {
     draft: data.draft,
     schema: data.pages ? 2 : 1,
     pages: data.pages ?? null,
+    menu: data.menu,
     labels: data.labels,
     site: { ...data.site, about_photo: data.site.about_photo ? fromUrl(data.site.about_photo) : null },
     pieces: data.pieces.map(({ photo, ...p }) => ({ ...p, photo: fromUrl(photo) })),
@@ -289,6 +294,8 @@ export interface Content {
   labels: Labels;
   /** Home first. */
   pages: Page[];
+  /** The header she arranged herself (§4.6); null = the automatic header (§4.2). */
+  menu: MenuItem[] | null;
   /** Extras for a suite class, by the class's slug in the suite. */
   classExtras(serviceSlug: string, title: string): ClassExtras | null;
   /** Today's content in the suite's §3.1 shape (§3.4). */
@@ -349,6 +356,7 @@ function derive(raw: RawContent): Content {
     heroItem,
     labels: raw.labels,
     pages,
+    menu: raw.menu,
     classExtras(serviceSlug, title) {
       const e = raw.extras.find((x) => x.service === serviceSlug);
       if (!e) return null;

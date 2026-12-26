@@ -481,11 +481,12 @@ Two ways, chosen by build env vars:
 The form posts to `POST {PUBLIC_BOOKING_URL}/api/site/subscribe` with `workspace`, `email`,
 `return_to` (this page on `PUBLIC_SITE_URL`, with the section's `#anchor`) and the honeypot
 `website` (empty). Double opt-in: the suite emails a confirmation link from her own domain.
-- Without JS: 303 to `return_to` with `?notice=subscribe_check` | `?notice=subscribed` |
-  `?error=email` | `?error=failed`, the `#anchor` kept. The site shows the message only when the
+- Without JS: 303 to `return_to` with `?notice=subscribe_check` | `?error=email` |
+  `?error=failed`, the `#anchor` kept. The suite never says whether an address is already on the
+  list (always `subscribe_check`); the site still understands `subscribed`. The site shows the message only when the
   hash is the newsletter's anchor (class pages use `?error=` for bookings).
 - With JS: the same POST with `Accept: application/json` (no preflight: plain form data) answers
-  `{ok: true, status: "check_email" | "subscribed"}` or `{ok: false, error: "email" | "busy" |
+  `{ok: true, status: "check_email"}` or `{ok: false, error: "email" | "busy" |
   "failed"}` (400 / 429 / 503); `busy` is shown as `failed`. CORS for her website origins only;
   if the request is blocked the form posts the plain way.
 - The suite answers `failed` until her sending domain is verified and her postal address is set,

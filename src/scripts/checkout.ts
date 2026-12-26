@@ -3,7 +3,7 @@
  * straight to Maker Business Suite (they work without JS); this only checks
  * the fields, shows "Opening checkout…" and reads the suite's answer from the URL.
  */
-import { getAvailability, labels, live, seatsText, type Availability } from './api';
+import { getAvailability, getJoinsList, labels, live, seatsText, type Availability } from './api';
 
 const MAX = 4;
 
@@ -72,6 +72,10 @@ export function initCheckout() {
   const notice = params.get('notice');
   if (error) say(ERRORS[error] ?? ERRORS.failed!, 'error');
   else if (notice && NOTICES[notice]) say(NOTICES[notice]!, 'ok');
+
+  // The list notice follows the suite's setting now, not only at build time.
+  const joinsNote = document.querySelector<HTMLElement>('[data-joins-list]');
+  if (joinsNote) getJoinsList().then((on) => { if (on !== null) joinsNote.hidden = !on; });
 
   getAvailability().then((m) => {
     const a = m.get(sessionId);

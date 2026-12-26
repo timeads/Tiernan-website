@@ -50,6 +50,7 @@ sold-out dates, and has no price, service slug or description.
 ```json
 {
   "found": true,
+  "joins_list": false,   // optional (suite PR #22): bookings made here join her email list
   "classes": [
     {
       "session_id": "uuid",
@@ -474,7 +475,29 @@ warns when the category doesn't exist or has no visible pieces.
 
 ## Newsletter
 
-Not part of the suite. The form posts to `PUBLIC_NEWSLETTER_ACTION`, a hosted provider's
-form URL (Buttondown, Kit, Mailchimp and similar). The email field is named by
-`PUBLIC_NEWSLETTER_FIELD`. Without a provider, the section shows an email link to
-`contact_email`.
+Two ways, chosen by build env vars:
+
+**Her list in the suite** (`PUBLIC_NEWSLETTER=suite`; suite PR #22, `docs/email-list.md` there).
+The form posts to `POST {PUBLIC_BOOKING_URL}/api/site/subscribe` with `workspace`, `email`,
+`return_to` (this page on `PUBLIC_SITE_URL`, with the section's `#anchor`) and the honeypot
+`website` (empty). Double opt-in: the suite emails a confirmation link from her own domain.
+- Without JS: 303 to `return_to` with `?notice=subscribe_check` | `?error=email` |
+  `?error=failed`, the `#anchor` kept. The suite never says whether an address is already on the
+  list (always `subscribe_check`); the site still understands `subscribed`. The site shows the message only when the
+  hash is the newsletter's anchor (class pages use `?error=` for bookings).
+- With JS: the same POST with `Accept: application/json` (no preflight: plain form data) answers
+  `{ok: true, status: "check_email"}` or `{ok: false, error: "email" | "busy" |
+  "failed"}` (400 / 429 / 503); `busy` is shown as `failed`. CORS for her website origins only;
+  if the request is blocked the form posts the plain way.
+- The suite answers `failed` until her sending domain is verified and her postal address is set,
+  so set `PUBLIC_NEWSLETTER=suite` only after that.
+- The booking form's notice ("We’ll also send you occasional news. Unsubscribe any time.")
+  doesn't depend on this: it follows `joins_list` in `GET /api/book/classes` (top-level boolean,
+  true exactly while "Add people who book to my list" is on). Rendered at build and updated live
+  in the browser; absent = false.
+
+**A hosted provider** (`PUBLIC_NEWSLETTER_ACTION`, used when `PUBLIC_NEWSLETTER` isn't `suite`):
+the form posts to the provider's form URL (Buttondown, Kit, Mailchimp and similar), the email
+field named by `PUBLIC_NEWSLETTER_FIELD`.
+
+Without either, the section shows an email link to `contact_email`.

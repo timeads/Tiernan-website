@@ -359,7 +359,7 @@ h2 { font-weight: 800; font-stretch: 118%; font-size: 40px; line-height: 1; lett
 .cal-grid th { text-align: left; padding: 0 8px 8px; color: var(--fg-mute, var(--mute)); }
 .cal-grid abbr { text-decoration: none; }
 .cal-grid td { vertical-align: top; height: 104px; padding: 8px; border: 1.5px solid var(--line-strong, rgba(32, 41, 107, 0.28)); }
-.cal-grid td.out { border-color: transparent; }
+.cal-grid td.out { border-style: none; } /* none loses to a neighbour's border in the collapsed grid, so days next to blanks keep all four lines */
 .cal-d { display: block; font-size: 14px; font-weight: 600; color: var(--fg-mute, var(--mute)); }
 .cal-grid td.has .cal-d { color: inherit; }
 .cal-grid ul { list-style: none; margin-top: 6px; display: grid; gap: 6px; }

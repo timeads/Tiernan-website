@@ -27,11 +27,12 @@ export const suiteClassSchema = z.object({
 export type SuiteClass = z.infer<typeof suiteClassSchema>;
 
 const answerSchema = z.union([
-  z.object({ found: z.literal(true), classes: z.array(suiteClassSchema) }),
+  // joins_list: bookings made here join her email list (suite's "Add people who book"); DATA_CONTRACT.md "Newsletter".
+  z.object({ found: z.literal(true), classes: z.array(suiteClassSchema), joins_list: z.boolean().optional() }),
   z.object({ found: z.literal(false) }),
 ]);
 
-async function fetchSuiteClasses(): Promise<SuiteClass[]> {
+async function fetchSuiteClasses(): Promise<{ rows: SuiteClass[]; joinsList: boolean }> {
   let res: Response;
   try {
     res = await fetch(endpoints.classes, { headers: { Accept: 'application/json' } });
@@ -46,7 +47,7 @@ async function fetchSuiteClasses(): Promise<SuiteClass[]> {
   if (!parsed.data.found) {
     throw new Error(`[classes] The booking app has no open workspace "${bookingWorkspace}" (or bookings are switched off).`);
   }
-  return parsed.data.classes;
+  return { rows: parsed.data.classes, joinsList: parsed.data.joins_list === true };
 }
 
 type ExtrasLookup = (serviceSlug: string, title: string) => ClassExtras | null;
@@ -87,19 +88,35 @@ export function toUpcoming(rows: SuiteClass[], extrasFor: ExtrasLookup, now = Da
     });
 }
 
-async function loadClasses(locals: App.Locals): Promise<UpcomingClass[]> {
-  if (useSampleClasses) {
-    const sample = await import('./sample-classes');
-    return toUpcoming(sample.sampleClasses, sample.sampleExtras);
-  }
-  const [rows, content] = await Promise.all([fetchSuiteClasses(), getContent(locals)]);
-  return toUpcoming(rows, (slug, title) => content.classExtras(slug, title));
+export interface ClassFeed {
+  classes: UpcomingClass[];
+  /** Bookings made on the site join her email list: the booking form says so. */
+  joinsList: boolean;
 }
 
-let memo: Promise<UpcomingClass[]> | undefined;
+async function loadFeed(locals: App.Locals): Promise<ClassFeed> {
+  if (useSampleClasses) {
+    const sample = await import('./sample-classes');
+    return { classes: toUpcoming(sample.sampleClasses, sample.sampleExtras), joinsList: false };
+  }
+  const [{ rows, joinsList }, content] = await Promise.all([fetchSuiteClasses(), getContent(locals)]);
+  return { classes: toUpcoming(rows, (slug, title) => content.classExtras(slug, title)), joinsList };
+}
 
-/** Coming classes: once per static build, or once per request on the live preview server. */
+let memo: Promise<ClassFeed> | undefined;
+
+/** The class feed: once per static build, or once per request on the live preview server. */
+function getFeed(locals: App.Locals): Promise<ClassFeed> {
+  if (livePreview) return (locals.classes ??= loadFeed(locals));
+  return (memo ??= loadFeed(locals));
+}
+
+/** Coming classes. */
 export function getUpcomingClasses(locals: App.Locals): Promise<UpcomingClass[]> {
-  if (livePreview) return (locals.classes ??= loadClasses(locals));
-  return (memo ??= loadClasses(locals));
+  return getFeed(locals).then((f) => f.classes);
+}
+
+/** Whether bookings made here join her email list (the suite's "Add people who book to my list"). */
+export function bookersJoinList(locals: App.Locals): Promise<boolean> {
+  return getFeed(locals).then((f) => f.joinsList);
 }

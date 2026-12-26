@@ -3,7 +3,7 @@ import Photo from '../../components/Photo.astro';
 import type { GetStaticPaths } from 'astro';
 import Base from '../../layouts/Base.astro';
 import { getContent } from '../../lib/content';
-import { getUpcomingClasses } from '../../lib/classes';
+import { bookersJoinList, getUpcomingClasses } from '../../lib/classes';
 import { CLASSES_PAGE, classesHref as classesLink } from '../../lib/pages';
 import { longDate, timeRange, price, seatsLabel, paragraphs, dayNumber, monthYear, weekdayShort } from '../../lib/format';
 import { MAX_SEATS_PER_BOOKING, bookingWorkspace, endpoints, liveEnabled, livePreview } from '../../lib/config';
@@ -22,6 +22,8 @@ const c = livePreview
   ? (await getUpcomingClasses(Astro.locals)).find((x) => x.slug === Astro.params.slug)
   : (Astro.props as { c: UpcomingClass }).c;
 if (!c) return new Response(null, { status: 404, statusText: 'Not found' });
+// Bookings made here join her email list: the booking form says so (DATA_CONTRACT.md "Newsletter").
+const joinsList = await bookersJoinList(Astro.locals);
 const classesHref = classesLink(content.pages, null) ?? '/';
 const home = content.pages[0];
 // The automatic header (§4.2): the classes page's item when it has one, else the home classes section's.
@@ -142,6 +144,7 @@ const description = `${shortWhen}, ${timeRange(c.startsAt, c.endsAt)} ET · ${pr
         <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" type="text" tabindex="-1" autocomplete="off" /></label></div>
         <button class="btn" type="submit">{labels.bookButton}</button>
         <p class="note">Up to {MAX_SEATS_PER_BOOKING} seats per booking. You’ll pay on the next page, through Stripe. Your confirmation email has the address and details.</p>
+        <p class="note" data-joins-list hidden={!joinsList}>We’ll also send you occasional news. Unsubscribe any time.</p>
       </form>
 
       <form data-waitlist-form id="waitlist" method="post" action={liveEnabled ? endpoints.waitlist : undefined} hidden={!soldOut}>

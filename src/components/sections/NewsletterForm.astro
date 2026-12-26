@@ -1,15 +1,30 @@
 ---
-import { newsletterAction } from '../../lib/config';
+import { bookingWorkspace, newsletterAction, newsletterSuite, siteUrl, subscribeUrl } from '../../lib/config';
 
 interface Props {
   buttonLabel: string;
   contactEmail: string | null;
+  /** The newsletter section's anchor: the suite sends people back to it (#news). */
+  anchor?: string | null;
 }
-const { buttonLabel, contactEmail } = Astro.props;
+const { buttonLabel, contactEmail, anchor = null } = Astro.props;
 // Field name the provider expects: Buttondown "email", Kit "email_address", Mailchimp "EMAIL".
 const emailField = import.meta.env.PUBLIC_NEWSLETTER_FIELD || 'email';
+// Where the suite sends people back to: this page on her own domain, at this section.
+// Build output is /page.html, served as /page (as Base.astro's canonical).
+const pagePath = Astro.url.pathname.replace(/\.html$/, '').replace(/(^|\/)index$/, '/') || '/';
+const returnTo = newsletterSuite ? `${siteUrl || Astro.url.origin}${pagePath}${anchor ? `#${anchor}` : ''}` : '';
 ---
-{newsletterAction ? (
+{newsletterSuite ? (
+  <form class="signup" data-newsletter="suite" data-anchor={anchor ?? undefined} method="post" action={subscribeUrl} novalidate>
+    <input type="hidden" name="workspace" value={bookingWorkspace} />
+    <input type="hidden" name="return_to" value={returnTo} />
+    <label class="sr-only" for="nl-email">Email address</label>
+    <input id="nl-email" type="email" name="email" required autocomplete="email" placeholder="you@example.com" />
+    <div class="hp" aria-hidden="true"><label>Leave this empty <input name="website" type="text" tabindex="-1" autocomplete="off" /></label></div>
+    <button class="btn" type="submit">{buttonLabel}</button>
+  </form>
+) : newsletterAction ? (
   <form class="signup" data-newsletter method="post" action={newsletterAction} novalidate>
     <label class="sr-only" for="nl-email">Email address</label>
     <input id="nl-email" type="email" name={emailField} required autocomplete="email" placeholder="you@example.com" />

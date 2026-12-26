@@ -37,24 +37,34 @@ export function statusOf(r: SuiteRow, now = Date.now()): ClassStatus {
   return 'open';
 }
 
+type Feed = { found?: boolean; classes?: SuiteRow[]; joins_list?: boolean } | null;
+let feed: Promise<Feed> | null = null;
+const getFeed = () =>
+  (feed ??= fetch(classesUrl, { headers: { Accept: 'application/json' } })
+    .then((r) => (r.ok ? (r.json() as Promise<Feed>) : null))
+    .catch(() => null));
+
 let availability: Promise<Map<string, Availability>> | null = null;
 
 /** One fetch per page load; failures leave the build-time numbers in place. */
 export function getAvailability(): Promise<Map<string, Availability>> {
   if (!live) return Promise.resolve(new Map());
-  availability ??= fetch(classesUrl, { headers: { Accept: 'application/json' } })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((body: { found?: boolean; classes?: SuiteRow[] } | null) => {
-      const rows = body?.found && Array.isArray(body.classes) ? body.classes : [];
-      return new Map(
-        rows.map((r) => [
-          r.session_id,
-          { session_id: r.session_id, seats_left: Math.max(0, r.seats_left), capacity: r.capacity, status: statusOf(r) },
-        ]),
-      );
-    })
-    .catch(() => new Map());
+  availability ??= getFeed().then((body) => {
+    const rows = body?.found && Array.isArray(body.classes) ? body.classes : [];
+    return new Map(
+      rows.map((r) => [
+        r.session_id,
+        { session_id: r.session_id, seats_left: Math.max(0, r.seats_left), capacity: r.capacity, status: statusOf(r) },
+      ]),
+    );
+  });
   return availability;
+}
+
+/** Whether bookings join her email list now (null when the feed couldn't be read: keep the build's answer). */
+export function getJoinsList(): Promise<boolean | null> {
+  if (!live) return Promise.resolve(null);
+  return getFeed().then((body) => (body?.found ? body.joins_list === true : null));
 }
 
 export function seatsText(a: Availability): string {

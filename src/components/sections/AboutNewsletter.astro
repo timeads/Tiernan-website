@@ -37,7 +37,7 @@ const buttonLabel = news?.buttonLabel ?? SECTION_DEFAULTS.newsletterButton;
     <div {...sectionAttrs(news!)}>
       <h2>{news!.heading ?? SECTION_DEFAULTS.newsletterHeading}</h2>
       {newsBody.map((p) => <p>{p}</p>)}
-      <NewsletterForm buttonLabel={buttonLabel} contactEmail={contactEmail} />
+      <NewsletterForm buttonLabel={buttonLabel} contactEmail={contactEmail} anchor={news!.anchor} />
     </div>
   </section>
 ) : about ? (
@@ -59,7 +59,7 @@ const buttonLabel = news?.buttonLabel ?? SECTION_DEFAULTS.newsletterButton;
       {newsBody.map((p) => <p>{p}</p>)}
     </div>
     <div>
-      <NewsletterForm buttonLabel={buttonLabel} contactEmail={contactEmail} />
+      <NewsletterForm buttonLabel={buttonLabel} contactEmail={contactEmail} anchor={news!.anchor} />
     </div>
   </section>
 )}

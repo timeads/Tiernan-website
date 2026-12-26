@@ -222,8 +222,12 @@ h2 { font-weight: 800; font-stretch: 118%; font-size: 40px; line-height: 1; lett
 
 /* About or newsletter on its own (not side by side) */
 .bottom.solo { align-items: start; }
-.bottom.about-solo:not(.has-photo) { grid-template-columns: minmax(0, 1fr); }
-.bottom.about-solo .about-photo { max-width: 360px; margin: 0; justify-self: end; width: 100%; }
+/* About on its own (e.g. an About page): photo on the left, kept in view while the story is read,
+   the story beside it at a comfortable reading width. */
+.bottom.about-solo { grid-template-columns: minmax(0, 380px) minmax(0, 64ch); justify-content: start; column-gap: 72px; }
+.bottom.about-solo:not(.has-photo) { grid-template-columns: minmax(0, 64ch); }
+.bottom.about-solo .about-photo { max-width: 380px; margin: 0; width: 100%; position: sticky; top: 32px; }
+.bottom.about-solo .about-text p { max-width: 64ch; font-size: 18px; line-height: 1.6; margin-bottom: 16px; }
 .news-solo { align-items: end; }
 .news-solo .signup { margin-top: 0; }
 
@@ -505,7 +509,8 @@ h2 { font-weight: 800; font-stretch: 118%; font-size: 40px; line-height: 1; lett
   .faq-list summary { font-size: 18px; padding: 18px 0; }
   .cta { flex-direction: column; align-items: flex-start; padding: 48px var(--pad); }
   .bottom.about-solo, .news-solo { grid-template-columns: 1fr; }
-  .bottom.about-solo .about-photo { justify-self: start; max-width: 280px; }
+  .bottom.about-solo .about-photo { justify-self: start; max-width: 320px; position: static; }
+  .bottom.about-solo .about-text p { font-size: 17px; }
   .foot-note { text-align: left; }
   .plain { padding: 64px var(--pad) 80px; }
   .plain h1 { font-size: 52px; }

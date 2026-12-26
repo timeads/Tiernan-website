@@ -42,15 +42,15 @@ const buttonLabel = news?.buttonLabel ?? SECTION_DEFAULTS.newsletterButton;
   </section>
 ) : about ? (
   <section class:list={['bottom', 'solo', 'about-solo', { 'has-photo': about.image }, ...themeClasses(theme)]} {...sectionAttrs(about)}>
-    <div>
+    {about.image && (
+      <div class="about-photo">
+        <Photo image={about.image} width={900} aspect={4 / 5} widths={[450, 900]} sizes="(max-width: 760px) calc(100vw - 40px), 380px" />
+      </div>
+    )}
+    <div class="about-text">
       <h2>{about.heading ?? SECTION_DEFAULTS.aboutHeading}</h2>
       {bio.map((p) => <p>{p}</p>)}
     </div>
-    {about.image && (
-      <div class="about-photo">
-        <Photo image={about.image} width={900} aspect={4 / 5} widths={[450, 900]} sizes="(max-width: 760px) calc(100vw - 40px), 360px" />
-      </div>
-    )}
   </section>
 ) : (
   <section class:list={['bottom', 'solo', 'news-solo', ...themeClasses(theme)]} {...sectionAttrs(news!)}>

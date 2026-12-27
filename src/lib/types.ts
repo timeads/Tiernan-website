@@ -128,6 +128,8 @@ export type Section = SectionBase &
         limit: number | null;
         /** Shown under the list. */
         button: ButtonLink | null;
+        /** §4.8: only dates of these class types (service slugs); null = every class, [] = none. */
+        classTypes: string[] | null;
       }
     | {
         type: 'work';

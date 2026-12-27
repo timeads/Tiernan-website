@@ -279,7 +279,7 @@ line starts a paragraph; the site never renders HTML). Empty strings are sent as
 | `type` | Fields (all nullable unless marked) | Default theme · anchor | At most |
 | --- | --- | --- | --- |
 | `hero` | `heading` (null = `site.display_name`; its last word drops to the pink second line), `body`, `button` Button, `piece_id` (null = the piece marked hero, else the first), `photo` Photo + `alt` + `caption` (a photo set here wins over the piece) | indigo · — | 1 a page, first only |
-| `classes` | `heading` ("Upcoming classes"), `empty_text` ("No classes on the calendar right now…") | marigold · `classes` | 1 a site |
+| `classes` | `heading` ("Upcoming classes"), `empty_text` ("No classes on the calendar right now…") | marigold · `classes` | any number a page (§4.7, §4.8) |
 | `work` | `heading` ("Work"), `piece_ids` uuid[] (null = every visible piece, less one shown in a hero on the same page), `show_count` (default true) | bone · `work` | — |
 | `about` | `heading` ("About"), `body`, `photo` Photo + `alt` | indigo · `about` | — |
 | `newsletter` | `heading` ("Hear about new classes first"), `body` ("One email when a new class opens. Nothing else."), `button_label` ("Sign up") | indigo · `news` | 1 a site |
@@ -419,7 +419,7 @@ classes section, as before.
 | `limit` | 1–50 or null (null = all). Rows: how many dates. Cards: how many class types (each card still lists all its dates). |
 | `button` | Button or null, shown under the list, e.g. `{ "label": "See all classes", "link": "/classes" }`. |
 
-The "1 a site" limit becomes **1 a page**. Default anchor stays `classes` on every page.
+The "1 a site" limit becomes **1 a page** (and with §4.8, any number a page). Default anchor stays `classes` on every page.
 
 **`class_extras`** (§3.1): each entry gains `photos`: `[{ "photo": Photo, "alt": "…" | null }]`, 0–12,
 after `photo`. Cards show `photo` then `photos` (first one large, the rest small); the class page
@@ -472,6 +472,36 @@ warns when the category doesn't exist or has no visible pieces.
   category's, else the page's.
 - Cards with dates at different prices show "From $<lowest>" and each date's price; different
   locations move onto each date.
+
+### 4.8 Classes sections by class type (**site side built; suite side in progress**)
+
+For when she runs more than one kind of class (ceramics, printmaking, …) and wants them in
+separate sections. Adds to §4.1 and §4.7; a response without these fields renders as before.
+
+**`classes` section**: one new field, optional.
+
+| Field | Meaning |
+| --- | --- |
+| `class_types` | string[] or null. Each is a class type's slug, as `service_slug` in §2.1. null or absent = every class (today). A list = only dates of those types, then `layout` and `limit` as before (`[]` = none: the section shows `empty_text`). At most 20 entries, no repeats. |
+
+- **Several classes sections on a page.** The "1 a page" limit of §4.7 goes: any number on a page,
+  each with its own anchor. Without one the site uses `classes`, then `classes-2`, `classes-3`, …
+  The suite gives a new classes section an anchor from its heading (e.g. `printmaking`), and refuses
+  the same anchor twice on a page, as for every section.
+- **The suite stores class types by id** and writes their current slugs into `class_types` on
+  every response (published and draft), so renaming a type or changing its slug never breaks a
+  section. A type that's been deleted is left out of the list; if that leaves it empty, the suite
+  writes `[]` (the section then shows `empty_text`) and warns in the editor.
+- **A slug with no coming dates** (or one the site doesn't know) is simply not matched: the site
+  never fails the build over `class_types`. It does fail on a value that isn't a list of strings,
+  on an empty string, or on more than 20.
+- `/classes` links (Button, menu) still go to the `classes` page, else the first classes section.
+- Class pages (`/classes/<slug>`) and `class_extras` are unchanged: a class page is one date of one
+  type, whatever section links to it.
+- **Suite editor:** a "Which classes" choice on each classes section: "All classes" (default) or
+  "Only these class types" with a checkbox per class type of the workspace (active, not
+  shop-linked, as §2.1). The editor warns when a class type with coming dates is shown in no
+  section on any page, so a new kind of class isn't missed.
 
 ## Newsletter
 

@@ -16,7 +16,11 @@ interface Props {
   /** The section's button link as an href (§4.7), null = no button. */
   buttonHref?: string | null;
 }
-const { section: s, classes, labels, newsletterHref, buttonHref = null } = Astro.props;
+const { section: s, classes: all, labels, newsletterHref, buttonHref = null } = Astro.props;
+
+// §4.8: a section can show only some class types (null = every class).
+const picked = s.classTypes ? new Set(s.classTypes) : null;
+const classes = picked ? all.filter((c) => picked.has(c.serviceSlug)) : all;
 
 // §4.7: rows are one per date (the first `limit` dates); cards one per class type, in the
 // order of their next date (the first `limit` types), each with all its coming dates.

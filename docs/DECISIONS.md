@@ -18,6 +18,7 @@ The build plan was written around TuftBooking. These decisions replace the parts
 | Up to 4 seats per booking | Up to 10, the suite's own limit (`/api/book/reserve`) | Tim: no need for a lower limit on the site |
 | Classes shown as a list only | A classes section with every date (no `limit`) also has a List / Calendar switch: a month calendar, Sunday first, ET. Without JS only the list shows | Tim asked for a calendar view. Site-only: no contract field |
 | Tagline at the top left of every page | Home: nothing there. Other pages: her name, then the tagline, both linking home | Tim |
+| One classes section a page, every class in it | Any number of classes sections a page, each showing all classes or only the class types picked (`class_types`, DATA_CONTRACT.md §4.8) | Tim: room for other kinds of class (e.g. printmaking) in their own sections |
 
 Still to do in the suite (separate session, needs push access there): DATA_CONTRACT.md §2.1–2.3,
 and optionally §2.4.

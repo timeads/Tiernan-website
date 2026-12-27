@@ -26,6 +26,8 @@ export const MAX_SECTIONS = 30;
 export const MAX_CATEGORIES = 20;
 export const CATEGORY_NAME_MAX = 40;
 export const CLASSES_LIMIT_MAX = 50;
+/** §4.8: how many class types one classes section may pick. */
+export const CLASS_TYPES_MAX = 20;
 export const WORK_LIMIT_MAX = 200;
 export const EXTRA_PHOTOS_MAX = 12;
 
@@ -169,6 +171,15 @@ const sectionSchema = z.discriminatedUnion('type', [
     layout: z.enum(['rows', 'cards'], { error: 'classes layout must be "rows" or "cards"' }).nullish().transform((v) => v ?? 'rows'),
     limit: limit('classes', CLASSES_LIMIT_MAX),
     button: button.nullish().transform((v) => v ?? null),
+    // §4.8: only dates of these class types (service slugs). null = every class; [] = none.
+    // A slug with no coming dates is simply not matched; repeats are dropped.
+    class_types: z
+      .array(z.string({ error: 'class_types must be a list of class type slugs' }).trim().min(1, 'a class_types entry is empty'), {
+        error: 'class_types must be a list of class type slugs',
+      })
+      .max(CLASS_TYPES_MAX, `class_types has at most ${CLASS_TYPES_MAX} entries`)
+      .nullish()
+      .transform((v) => (v ? [...new Set(v)] : null)),
   }),
   z.object({
     ...common,
@@ -236,9 +247,6 @@ const pageSchema = z
     page.sections.forEach((s, i) => {
       if (s.type === 'hero' && i !== 0) {
         ctx.addIssue({ code: 'custom', path: ['sections', i, 'type'], message: 'a hero can only be the first section of a page' });
-      }
-      if (s.type === 'classes' && page.sections.findIndex((x) => x.type === 'classes') !== i) {
-        ctx.addIssue({ code: 'custom', path: ['sections', i, 'type'], message: 'a page has at most one classes section' });
       }
       if (s.anchor) {
         if (anchors.has(s.anchor)) {
@@ -507,7 +515,7 @@ function toSection(s: SuiteSection, r: Resolvers): Section {
     case 'classes':
       return {
         ...base, type: 'classes', heading: s.heading, emptyText: s.empty_text,
-        layout: s.layout, limit: s.limit, button: s.button,
+        layout: s.layout, limit: s.limit, button: s.button, classTypes: s.class_types,
       };
     case 'work':
       return {
@@ -577,7 +585,7 @@ export function defaultHomePage(opts: {
     },
     {
       id: 'classes', type: 'classes', theme: 'marigold', anchor: 'classes', navLabel: 'Classes', heading: null, emptyText: null,
-      layout: 'rows', limit: null, button: null,
+      layout: 'rows', limit: null, button: null, classTypes: null,
     },
     {
       id: 'work', type: 'work', theme: 'bone', anchor: 'work', navLabel: 'Work', heading: null, items: null, showCount: true,
